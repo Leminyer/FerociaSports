@@ -24,7 +24,6 @@
 .tc-pub-scroll { overflow-x:auto; }
 .tc-pub-nom { font-weight:700; }
 .tc-pub-pts { color:var(--blue); font-weight:800; }
-.tc-pub-fuera td { color:var(--muted); }
 .tc-pub-ff { display:inline-block; font-size:9px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:var(--orange); background:#fde8d8; border-radius:99px; padding:2px 7px; margin-left:4px; }
 .tc-pub-nota { font-size:11px; font-weight:600; color:var(--muted); margin:10px 0 0; line-height:1.5; }
 

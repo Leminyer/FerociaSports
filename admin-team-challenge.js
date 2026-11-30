@@ -11,7 +11,8 @@
         (Enter score de siempre, Forfeit de un partido, Undo forfeit).
         Las canchas automáticas, como en cualquier round robin.
      3. Team standings: la tabla de la base (tc_tabla), el aviso del
-        primer forfeit de una línea, Withdrawn y el podio.
+        primer forfeit de una línea, las líneas fuera (2 forfeits seguidos:
+        sale sólo esa línea, 29 nov) y el podio.
    Una división sin equipos ni partidos enseña arriba el selector de
    formato (Standard / Team Challenge).
    Todo lo que cambia datos pasa por funciones de la base (admin_tc_*).
@@ -52,9 +53,9 @@
     not_started: 'Start the tournament first.',
     not_pending: 'This match already has a result.',
     bad_team: 'That team is not in this match.',
-    team_withdrawn: 'This team is withdrawn. Undo the withdrawal first.',
+    line_out: 'This line is out. Use Undo on the line (Team standings) first.',
     not_forfeit: 'This match is not a forfeit.',
-    not_withdrawn: 'This team is not withdrawn.',
+    not_out: 'This line is not out.',
     has_teams: 'This division already has teams or matches: the format can\'t change.',
   };
   const mensaje = (e) => {
@@ -140,7 +141,7 @@
       <div><b>4 lines per team</b><span>Men's doubles · Women's doubles · Mixed line 1 · Mixed line 2. Each player plays two lines.</span></div>
       <div><b>Line vs line</b><span>Every team plays every other team once: 4 matches, each line against the same line.</span></div>
       <div><b>Points</b><span>Each team adds up the points of all its matches. Tie-break: point difference, matches won, then points between the tied teams.</span></div>
-      <div><b>Forfeits</b><span>A forfeited match counts ${tope(ctx.cat)}–0. The same line forfeiting twice in a row withdraws the team.</span></div>
+      <div><b>Forfeits</b><span>A forfeited match counts ${tope(ctx.cat)}–0. If the same line forfeits twice in a row, that line is out; the rest of the team keeps playing.</span></div>
     </div>`;
   }
   const tope = (cat) => (/21/.test(cat.rr_format || '') ? 21 : /15/.test(cat.rr_format || '') ? 15 : 11);
@@ -166,10 +167,10 @@
       return `<div class="tc-eq">
         <span class="tc-eq-n">${i + 1}</span>
         <div class="tc-eq-c">
-          <div class="tc-eq-nom">${esc(eq.name)}${eq.withdrawn_at ? ' <span class="tc-chip tc-ff">Withdrawn</span>' : ''}</div>
+          <div class="tc-eq-nom">${esc(eq.name)}</div>
           <div class="ci-jug tc-jugs">${chip(eq.m1_id, 'm')}${chip(eq.m2_id, 'm')}${chip(eq.w1_id, 'f')}${chip(eq.w2_id, 'f')}
             ${checkin ? `<span class="ci-estado" data-ci-team="${Number(eq.id)}" data-ci-players="${ids.map(Number).join(',')}"></span>` : ''}</div>
-          <div class="tc-eq-l">${lineasDe(eq).map(([l, a, b]) => `<span><span class="tc-chip tc-${l}">${esc(CORTO[l])}</span> ${esc(corto(a))} &amp; ${esc(corto(b))}</span>`).join('')}</div>
+          <div class="tc-eq-l">${lineasDe(eq).map(([l, a, b]) => `<span><span class="tc-chip tc-${l}">${esc(CORTO[l])}</span> ${esc(corto(a))} &amp; ${esc(corto(b))}${lineaFuera(c, eq.id, l) ? ' <span class="tc-chip tc-ff">Out</span>' : ''}</span>`).join('')}</div>
         </div>
         ${editable ? `<div class="tc-eq-a">
           <button type="button" class="tc-btn" data-action="tcEquipo" data-cat="${Number(cat.id)}" data-id="${Number(eq.id)}">Edit</button>
@@ -201,7 +202,6 @@
   function seccionPartidos(c, conPartidos) {
     const { cat, tournament, equipos } = c;
     const nombreEq = (id) => (equipos.find((e) => Number(e.id) === Number(id)) || {}).name || 'Team';
-    const retirado = (id) => !!(equipos.find((e) => Number(e.id) === Number(id)) || {}).withdrawn_at;
     const eqDe = new Map(c.lineas.map((l) => [Number(l.id), l]));
     let accion = '';
     if (!conPartidos) {
@@ -240,8 +240,8 @@
             const ffNombre = m.forfeit_team_id ? nombreEq((eqDe.get(Number(m.forfeit_team_id)) || {}).tc_team_id) : '';
             let estado = '';
             if (hecho && m.forfeit_team_id) {
-              const puedeDeshacer = abierto && !m.tc_withdrawal && !retirado((eqDe.get(Number(m.forfeit_team_id)) || {}).tc_team_id);
-              estado = `<span class="tc-chip tc-ff">FF · ${esc(ffNombre)}${m.tc_withdrawal ? ' (withdrawn)' : ''}</span>${puedeDeshacer ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcDeshacer" data-match="${Number(m.id)}">Undo</button>` : ''}`;
+              const puedeDeshacer = abierto && !m.tc_withdrawal && !(eqDe.get(Number(m.forfeit_team_id)) || {}).tc_out_at;
+              estado = `<span class="tc-chip tc-ff">FF · ${esc(ffNombre)}${m.tc_withdrawal ? ' (line out)' : ''}</span>${puedeDeshacer ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcDeshacer" data-match="${Number(m.id)}">Undo</button>` : ''}`;
             } else if (hecho) {
               estado = abierto ? `<button type="button" class="tc-btn tc-btn-s" data-action="tcScore" data-match="${Number(m.id)}" data-a="${Number(m.team_a_id)}" data-b="${Number(m.team_b_id)}" data-cat="${Number(cat.id)}">Edit</button>` : '<span class="tc-chip tc-ok">Final</span>';
             } else if (abierto) {
@@ -267,24 +267,32 @@
       ${html}</section>`;
   }
 
+  /* ¿Esa línea del equipo está fuera? (2 forfeits seguidos) */
+  function lineaFuera(c, tcTeamId, linea) {
+    return c.lineas.find((l) => Number(l.tc_team_id) === Number(tcTeamId) && l.tc_line === linea && l.tc_out_at) || null;
+  }
+
   function seccionTabla(c) {
-    const { tournament, tabla, avisos, equipos } = c;
+    const { tournament, tabla, avisos } = c;
     if (!tabla.length) return '';
     const todo = c.partidos.length > 0 && c.partidos.every((m) => m.status === 'completed');
     const podio = (tournament.status === 'completed' || todo) && tabla.length >= 3
-      ? `<div class="tc-podio">${tabla.filter((t) => !t.withdrawn).slice(0, 3).map((t, i) => `<div class="tc-p${i + 1}"><small>${['Champion', '2nd Place', '3rd Place'][i]}</small><b>${esc(t.name)}</b></div>`).join('')}</div>` : '';
+      ? `<div class="tc-podio">${tabla.slice(0, 3).map((t, i) => `<div class="tc-p${i + 1}"><small>${['Champion', '2nd Place', '3rd Place'][i]}</small><b>${esc(t.name)}</b></div>`).join('')}</div>` : '';
     const abiertos = tournament.status !== 'completed';
     return `<section class="tc-sec">${cabecera(3, 'Team standings', '', '')}
-      ${avisos.map((a) => `<div class="tc-aviso" role="status">⚠ <b>${esc(a.team)}</b> forfeited ${esc(LARGO[a.line] || a.line)} in round ${Number(a.round)}. If ${esc(LARGO[a.line] || a.line)} forfeits again in its next match, the team is withdrawn.</div>`).join('')}
+      ${avisos.map((a) => `<div class="tc-aviso" role="status">⚠ <b>${esc(a.team)}</b> forfeited ${esc(LARGO[a.line] || a.line)} in round ${Number(a.round)}. If ${esc(LARGO[a.line] || a.line)} forfeits again in its next match, that line is out for the rest of the event.</div>`).join('')}
       ${podio}
       <div class="tc-tabla-w"><table class="tc-t tc-st">
-        <thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>Matches</th><th title="Team matches won (for information only)">Ties</th></tr></thead>
-        <tbody>${tabla.map((t) => `<tr${t.withdrawn ? ' class="tc-fuera"' : ''}><td>${Number(t.rank)}</td>
-          <td>${esc(t.name)}${t.withdrawn ? ` <span class="tc-chip tc-ff">Withdrawn · ${esc(CORTO[t.withdrawn_line] || '')}</span>${abiertos ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcDeshacerRetiro" data-id="${Number(t.tc_team_id)}" data-nombre="${esc(t.name)}">Undo withdrawal</button>` : ''}` : ''}</td>
+        <thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th title="Matches won">W</th><th title="Matches lost">L</th></tr></thead>
+        <tbody>${tabla.map((t) => `<tr><td>${Number(t.rank)}</td>
+          <td>${esc(t.name)}${(t.lines_out || []).map((l) => {
+            const linea = lineaFuera(c, t.tc_team_id, l);
+            return ` <span class="tc-chip tc-ff">${esc(LARGO[l] || l)} out</span>${abiertos && linea ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcLineaVolver" data-pair="${Number(linea.id)}" data-nombre="${esc(`${t.name} · ${LARGO[l] || l}`)}">Undo</button>` : ''}`;
+          }).join('')}</td>
           <td>${Number(t.pts)}</td><td>${t.diff > 0 ? '+' : t.diff < 0 ? '−' : ''}${Math.abs(Number(t.diff))}</td>
-          <td>${Number(t.won)}–${Number(t.lost)}</td><td>${Number(t.ties_won)}–${Number(t.ties_lost)}${t.ties_drawn ? `–${Number(t.ties_drawn)}` : ''}</td></tr>`).join('')}</tbody>
+          <td>${Number(t.won)}</td><td>${Number(t.lost)}</td></tr>`).join('')}</tbody>
       </table></div>
-      <p class="tc-nota">Pts = all points won by the team's 4 lines. Tie-break: difference, matches won, then the points between the tied teams. Ties (team matches won) is for information only.${equipos.some((e) => e.withdrawn_at) ? ' A withdrawn team keeps what it played and goes last.' : ''}</p>
+      <p class="tc-nota">Pts = all points won by the team's 4 lines. Tie-break: difference, matches won, then the points between the tied teams.${tabla.some((t) => (t.lines_out || []).length) ? ' A line that is out keeps what it played; its remaining matches count as forfeits.' : ''}</p>
     </section>`;
   }
 
@@ -387,7 +395,7 @@
     document.getElementById('t-modal-title').textContent = 'Record forfeit';
     window.tSetModalSubtitle?.(`${LARGO[la.tc_line]} · ${nom(la)} vs ${nom(lb)}`);
     document.getElementById('t-modal-body').innerHTML = `<div class="tc-ff-m">
-      <p>Only this match: the other team wins ${tope(ctx.cat)}–0 (not reported to DUPR). If the same line forfeits its next match too, the whole team is withdrawn.</p>
+      <p>Only this match: the other team wins ${tope(ctx.cat)}–0 (not reported to DUPR). If the same line forfeits its next match too, that line is out for the rest of the event (the rest of the team keeps playing).</p>
       <p class="tc-ff-q">Which team forfeits?</p>
       <button type="button" class="tc-btn tc-btn-r tc-ancho" data-action="tcForfeitSi" data-match="${Number(btn.dataset.match)}" data-pair="${Number(la.id)}" data-busy="Saving…">${esc(nom(la))} forfeits</button>
       <button type="button" class="tc-btn tc-btn-r tc-ancho" data-action="tcForfeitSi" data-match="${Number(btn.dataset.match)}" data-pair="${Number(lb.id)}" data-busy="Saving…">${esc(nom(lb))} forfeits</button>
@@ -401,7 +409,7 @@
     try {
       const r = await rpc('admin_tc_forfeit', { p_match_id: matchId, p_pair: pairId });
       cerrar();
-      aviso(r.withdrawn ? `${r.team} forfeited ${LARGO[r.line]} twice in a row: the team is withdrawn and its remaining matches are recorded as forfeits.` : 'Forfeit recorded.');
+      aviso(r.line_out ? `${r.team} forfeited ${LARGO[r.line]} twice in a row: that line is out and its remaining matches are recorded as forfeits. The rest of the team keeps playing.` : 'Forfeit recorded.');
       recargar();
       return true;
     } catch (e) { aviso(mensaje(e), true); return false; }
@@ -412,18 +420,19 @@
     if (!ok) return;
     try {
       const r = await rpc('admin_tc_forfeit_deshacer', { p_match_id: Number(btn.dataset.match) });
-      aviso(r && r.still_forfeit ? 'The other team is withdrawn, so this match stays a forfeit (theirs now).' : 'Forfeit undone.');
+      aviso(r && r.still_forfeit ? 'The other line is out, so this match stays a forfeit (theirs now).' : 'Forfeit undone.');
       recargar();
     }
     catch (e) { aviso(mensaje(e), true); }
   }
 
-  async function deshacerRetiro(btn) {
-    const ok = await confirmar({ title: 'Undo withdrawal?',
-      message: `${btn.dataset.nombre}'s matches that were recorded as forfeits when it withdrew go back to "to play". The two forfeits that caused it stay (undo them one by one if needed).`,
-      okLabel: 'Undo withdrawal', focusCancel: true });
+  /* "Undo" de una línea fuera: vuelve a jugar. */
+  async function lineaVolver(btn) {
+    const ok = await confirmar({ title: 'Bring this line back?',
+      message: `${btn.dataset.nombre}: the matches that were recorded as forfeits when the line went out go back to "to play". The two forfeits that caused it stay (undo them one by one if needed).`,
+      okLabel: 'Bring the line back', focusCancel: true });
     if (!ok) return;
-    try { await rpc('admin_tc_retiro_deshacer', { p_tc_team_id: Number(btn.dataset.id) }); aviso('Withdrawal undone.'); recargar(); }
+    try { await rpc('admin_tc_linea_volver', { p_pair: Number(btn.dataset.pair) }); aviso('The line is back in.'); recargar(); }
     catch (e) { aviso(mensaje(e), true); }
   }
 
@@ -437,7 +446,7 @@
     tcForfeit: (b) => pedirForfeit(b),
     tcForfeitSi: (b) => forfeit(Number(b.dataset.match), Number(b.dataset.pair)),
     tcDeshacer: (b) => deshacer(b),
-    tcDeshacerRetiro: (b) => deshacerRetiro(b),
+    tcLineaVolver: (b) => lineaVolver(b),
     tcCerrar: () => cerrar(),
   });
 
@@ -453,7 +462,7 @@
       document.getElementById('t-modal-title').textContent = 'Record forfeit';
       window.tSetModalSubtitle?.(linea ? LARGO[linea.tc_line] : '');
       document.getElementById('t-modal-body').innerHTML = `<div class="tc-ff-m">
-        <p><b>${esc(eq ? eq.name : 'This team')}</b> forfeits only this match: the other team wins ${ctx ? tope(ctx.cat) : 11}–0 (not reported to DUPR). If the same line forfeits its next match too, the whole team is withdrawn.</p>
+        <p><b>${esc(eq ? eq.name : 'This team')}</b> forfeits only this match: the other team wins ${ctx ? tope(ctx.cat) : 11}–0 (not reported to DUPR). If the same line forfeits its next match too, that line is out for the rest of the event.</p>
         <button type="button" class="tc-btn tc-btn-r tc-ancho" data-action="tcForfeitSi" data-match="${Number(matchId)}" data-pair="${Number(pairId)}" data-busy="Saving…">Confirm forfeit</button>
         <button type="button" class="tc-btn tc-ancho" data-action="tcCerrar">Cancel</button>
       </div>`;

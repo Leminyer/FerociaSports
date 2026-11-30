@@ -4,8 +4,8 @@
 
    Una división "team_challenge" no tiene parejas sueltas ni bracket: tiene
    equipos (2 hombres + 2 mujeres, 4 líneas). Aquí se pinta:
-     · la tabla de equipos (tc_tabla: puntos de sus 4 líneas, diferencia,
-       partidos ganados; los cruces ganados sólo informan);
+     · la tabla de equipos (tc_tabla: Pts, Diff, W, L y las líneas fuera:
+       2 forfeits seguidos de una línea la sacan a ella sola);
      · el podio cuando ya se jugó todo;
      · los cruces de cada ronda con sus 4 partidos.
    Sólo lo público: tournament_tc_teams (lectura), tc_tabla y lo que la
@@ -49,7 +49,7 @@
     const reales = partidos.filter((m) => m.status !== 'bye');
     const hechos = reales.filter((m) => m.status === 'completed').length;
     const todo = reales.length > 0 && hechos === reales.length;
-    const lider = tabla.find((t) => !t.withdrawn);
+    const lider = tabla[0];
     let html = '<div class="stats-grid tc-pub-stats">'
       + `<div class="stat sb"><div class="stat-label">Teams</div><div class="stat-value">${equipos.length}</div><div class="stat-ctx tc-c-azul">Team Challenge</div></div>`
       + `<div class="stat st"><div class="stat-label">Matches</div><div class="stat-value">${hechos}</div><div class="stat-ctx tc-c-verde">${reales.length ? `${hechos} of ${reales.length} played` : 'No schedule yet'}</div></div>`
@@ -61,22 +61,22 @@
     html += '<div class="tc-pub-reglas">🏆 <b>Team Challenge</b> · Each team: 2 men + 2 women, 4 lines (Men\'s doubles, Women\'s doubles, Mixed line 1, Mixed line 2). Every match point counts for the team.</div>';
 
     if (todo && tabla.length >= 3) {
-      const top = tabla.filter((t) => !t.withdrawn).slice(0, 3);
+      const top = tabla.slice(0, 3);
       html += '<div class="phase-lbl">🏆 Final Results</div><div class="card"><div class="tc-pub-podio">'
         + top.map((t, i) => `<div class="tc-pub-p tc-pub-p${i + 1}"><small>${['Champion', '2nd Place', '3rd Place'][i]}</small><b>${esc(t.name)}</b><span>${Number(t.pts)} pts</span></div>`).join('')
         + '</div></div>';
     }
 
     if (tabla.length) {
-      html += '<div class="phase-lbl">Team Standings</div><div class="card"><div class="tc-pub-scroll"><table><thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>Matches</th><th>Ties</th></tr></thead><tbody>'
+      html += '<div class="phase-lbl">Team Standings</div><div class="card"><div class="tc-pub-scroll"><table><thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>W</th><th>L</th></tr></thead><tbody>'
         + tabla.map((t, i) => {
-          const rc = t.withdrawn ? '' : i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
-          return `<tr${t.withdrawn ? ' class="tc-pub-fuera"' : ''}><td><span class="rank-badge ${rc}">${Number(t.rank)}</span></td>`
-            + `<td class="tc-pub-nom">${esc(t.name)}${t.withdrawn ? ' <span class="tc-pub-ff">Withdrawn</span>' : ''}</td>`
+          const rc = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+          return `<tr><td><span class="rank-badge ${rc}">${Number(t.rank)}</span></td>`
+            + `<td class="tc-pub-nom">${esc(t.name)}${(t.lines_out || []).map((l) => ` <span class="tc-pub-ff">${esc(LARGO[l] || l)} out</span>`).join('')}</td>`
             + `<td class="tc-pub-pts">${Number(t.pts)}</td><td class="${t.diff >= 0 ? 'tc-c-verde' : 'tc-c-nar'}">${t.diff > 0 ? '+' : ''}${Number(t.diff)}</td>`
-            + `<td>${Number(t.won)}–${Number(t.lost)}</td><td>${Number(t.ties_won)}–${Number(t.ties_lost)}${t.ties_drawn ? `–${Number(t.ties_drawn)}` : ''}</td></tr>`;
+            + `<td>${Number(t.won)}</td><td>${Number(t.lost)}</td></tr>`;
         }).join('')
-        + '</tbody></table></div><p class="tc-pub-nota">Pts = all points won by the team\'s 4 lines. Tie-break: point difference, matches won, then points between the tied teams. Ties = team matches won (for information only).</p></div>';
+        + '</tbody></table></div><p class="tc-pub-nota">Pts = all points won by the team\'s 4 lines. Tie-break: point difference, matches won, then points between the tied teams.' + (tabla.some((t) => (t.lines_out || []).length) ? ' A line that is out keeps what it played; its remaining matches count as forfeits.' : '') + '</p></div>';
     }
 
     /* Los cruces: por ronda, los 4 partidos de cada par de equipos. */
@@ -107,7 +107,7 @@
               const hecho = m.status === 'completed';
               if (hecho) { pa += Number(sx) || 0; pb += Number(sy) || 0; }
               const gx = hecho && m.winner_id === lx.id, gy = hecho && m.winner_id === ly.id;
-              const ff = m.forfeit_team_id ? ' <span class="tc-pub-ff">FF</span>' : '';
+              const ff = m.forfeit_team_id ? ` <span class="tc-pub-ff">${m.tc_withdrawal ? 'FF · line out' : 'FF'}</span>` : '';
               return `<tr><td><span class="tc-pub-l tc-pub-${esc(lx.tc_line)}">${esc(LARGO[lx.tc_line] || '')}</span></td>`
                 + `<td class="${gx ? 'tc-pub-g' : ''}">${esc(nombres(lx))}</td>`
                 + `<td class="tc-pub-sc">${hecho ? `<span class="${gx ? 'tc-pub-g' : ''}">${Number(sx)}</span>–<span class="${gy ? 'tc-pub-g' : ''}">${Number(sy)}</span>${ff}` : '<span class="tc-pub-pend">To play</span>'}</td>`
