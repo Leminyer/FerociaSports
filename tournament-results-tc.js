@@ -68,13 +68,13 @@
     }
 
     if (tabla.length) {
-      html += '<div class="phase-lbl">Team Standings</div><div class="card"><div class="tc-pub-scroll"><table><thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>W</th><th>L</th></tr></thead><tbody>'
+      html += '<div class="phase-lbl">Team Standings</div><div class="card"><div class="tc-pub-scroll"><table><thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>W/L</th></tr></thead><tbody>'
         + tabla.map((t, i) => {
           const rc = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
           return `<tr><td><span class="rank-badge ${rc}">${Number(t.rank)}</span></td>`
             + `<td class="tc-pub-nom">${esc(t.name)}${(t.lines_out || []).map((l) => ` <span class="tc-pub-ff">${esc(LARGO[l] || l)} out</span>`).join('')}</td>`
             + `<td class="tc-pub-pts">${Number(t.pts)}</td><td class="${t.diff >= 0 ? 'tc-c-verde' : 'tc-c-nar'}">${t.diff > 0 ? '+' : ''}${Number(t.diff)}</td>`
-            + `<td>${Number(t.won)}</td><td>${Number(t.lost)}</td></tr>`;
+            + `<td>${Number(t.won)}–${Number(t.lost)}</td></tr>`;
         }).join('')
         + '</tbody></table></div><p class="tc-pub-nota">Pts = all points won by the team\'s 4 lines. Tie-break: point difference, matches won, then points between the tied teams.' + (tabla.some((t) => (t.lines_out || []).length) ? ' A line that is out keeps what it played; its remaining matches count as forfeits.' : '') + '</p></div>';
     }

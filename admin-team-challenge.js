@@ -283,14 +283,14 @@
       ${avisos.map((a) => `<div class="tc-aviso" role="status">⚠ <b>${esc(a.team)}</b> forfeited ${esc(LARGO[a.line] || a.line)} in round ${Number(a.round)}. If ${esc(LARGO[a.line] || a.line)} forfeits again in its next match, that line is out for the rest of the event.</div>`).join('')}
       ${podio}
       <div class="tc-tabla-w"><table class="tc-t tc-st">
-        <thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th title="Matches won">W</th><th title="Matches lost">L</th></tr></thead>
+        <thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th title="Matches won / lost">W/L</th></tr></thead>
         <tbody>${tabla.map((t) => `<tr><td>${Number(t.rank)}</td>
           <td>${esc(t.name)}${(t.lines_out || []).map((l) => {
             const linea = lineaFuera(c, t.tc_team_id, l);
             return ` <span class="tc-chip tc-ff">${esc(LARGO[l] || l)} out</span>${abiertos && linea ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcLineaVolver" data-pair="${Number(linea.id)}" data-nombre="${esc(`${t.name} · ${LARGO[l] || l}`)}">Undo</button>` : ''}`;
           }).join('')}</td>
           <td>${Number(t.pts)}</td><td>${t.diff > 0 ? '+' : t.diff < 0 ? '−' : ''}${Math.abs(Number(t.diff))}</td>
-          <td>${Number(t.won)}</td><td>${Number(t.lost)}</td></tr>`).join('')}</tbody>
+          <td>${Number(t.won)}–${Number(t.lost)}</td></tr>`).join('')}</tbody>
       </table></div>
       <p class="tc-nota">Pts = all points won by the team's 4 lines. Tie-break: difference, matches won, then the points between the tied teams.${tabla.some((t) => (t.lines_out || []).length) ? ' A line that is out keeps what it played; its remaining matches count as forfeits.' : ''}</p>
     </section>`;
