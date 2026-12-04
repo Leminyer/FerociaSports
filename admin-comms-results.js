@@ -558,34 +558,93 @@
     }
   }
 
-  /* Imprimir SÓLO el roster. Se copia a una caja suelta al final de la
-     página (dentro de la ventana del detalle, que tiene alto fijo, una
-     lista larga se cortaba en la primera hoja) y la hoja de estilos de
-     impresión esconde todo lo demás (admin-comms-hub.css). */
-  function imprimir() {
+  /* El roster en PDF (§133, 4 dic). Antes "Print" usaba la impresión del
+     navegador y Safari del iPad la frenaba ("blocked from automatically
+     printing"). Ahora se baja un PDF —con el estilo de Export Standings—
+     que se imprime igual desde la computadora o el iPad. */
+  function pdfRoster() {
     if (!_datos || $('co-poll-roster').hidden) return;
-    document.getElementById('co-print-area')?.remove();
-    const area = el('div');
-    area.id = 'co-print-area';
-    const copia = $('co-poll-roster').cloneNode(true);
-    copia.removeAttribute('id');
-    copia.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
-    area.append(copia);
-    document.body.append(area);
-    document.body.classList.add('co-print-roster');
-    const quitar = () => {
-      document.body.classList.remove('co-print-roster');
-      area.remove();
-      window.removeEventListener('afterprint', quitar);
-    };
-    window.addEventListener('afterprint', quitar);
-    /* Por si un navegador no avisa con "afterprint" (algunos iPhone): al
-       dejar de estar en modo impresión, se quita igual. Si no, la próxima
-       vez que se imprimiera cualquier otra cosa saldría sólo el roster. */
-    const medio = window.matchMedia ? window.matchMedia('print') : null;
-    const alCambiar = (e) => { if (!e.matches) { quitar(); medio.removeEventListener?.('change', alCambiar); } };
-    medio?.addEventListener?.('change', alCambiar);
-    window.print();
+    const jspdf = window.jspdf;
+    if (!jspdf || !jspdf.jsPDF) { window.toast('Could not create the PDF. Reload the page and try again.', true); return; }
+    try {
+      const doc = new jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+      const PW = 215.9, PH = 279.4, ML = 20, CW = PW - 40;
+      const AZUL = [23, 76, 204], LIMA = [198, 242, 33], OSCURO = [13, 31, 74], GRIS = [107, 122, 153], BLANCO = [255, 255, 255];
+      const titulo = _envio.meta.audience?.label || 'Ladder';
+      const sesion = textoSesion(_datos.poll.session_date);
+      const hoy = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      const ajustar = (texto, ancho, base) => {
+        let t = base; doc.setFontSize(t);
+        while (t > 6 && doc.getTextWidth(texto) > ancho) { t -= 0.25; doc.setFontSize(t); }
+      };
+      const pie = () => {
+        doc.setFillColor(...AZUL); doc.rect(0, PH - 10, PW, 10, 'F');
+        doc.setFillColor(...LIMA); doc.rect(0, PH - 10, PW, 0.8, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...BLANCO);
+        doc.text('Ferocia Sports Center  —  ferociasports.com', PW / 2, PH - 4, { align: 'center' });
+      };
+      const cabeza = (primera) => {
+        const alto = primera ? 22 : 14;
+        doc.setFillColor(...AZUL); doc.rect(0, 0, PW, alto, 'F');
+        doc.setFillColor(...LIMA); doc.rect(0, alto, PW, primera ? 1.2 : 1, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setTextColor(...BLANCO);
+        if (primera) {
+          ajustar(titulo, CW, 11); doc.text(titulo, ML, 11);
+          doc.setFontSize(8); doc.setTextColor(...LIMA);
+          doc.text(`AVAILABILITY ROSTER${sesion ? ` · ${sesion.toUpperCase()}` : ''}`, ML, 18);
+          doc.setFont('helvetica', 'normal'); doc.text(`Printed ${hoy}`, PW - ML, 18, { align: 'right' });
+          return 30;
+        }
+        ajustar(titulo, CW * 0.7, 9); doc.text(titulo, ML, 9);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...LIMA);
+        doc.text('(continued)', PW - ML, 9, { align: 'right' });
+        return 20;
+      };
+      const FONDO = PH - 14, FILA = 6.2, COLS = 3, ANCHO = CW / COLS;
+      let y = cabeza(true);
+      gruposRoster().forEach((g) => {
+        /* Cabecera del grupo + al menos una fila en la misma hoja. */
+        if (y + 9 + FILA > FONDO) { pie(); doc.addPage(); y = cabeza(false); }
+        const barra = (sigue) => {
+          doc.setFillColor(...(g.titulo === 'Confirmed' ? AZUL : GRIS));
+          doc.rect(ML, y, CW, 7, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...BLANCO);
+          doc.text(`${g.titulo.toUpperCase()} (${g.gente.length})${sigue ? ' — continued' : ''}`, ML + 3, y + 4.9);
+          y += 9;
+        };
+        barra(false);
+        if (!g.gente.length) {
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+          doc.text('—', ML + 3, y + 4); y += FILA + 3; return;
+        }
+        /* Los nombres en 3 columnas, en orden de arriba abajo dentro de cada hoja. */
+        let i = 0;
+        while (i < g.gente.length) {
+          const filas = Math.max(1, Math.floor((FONDO - y) / FILA));
+          const tramo = g.gente.slice(i, i + filas * COLS);
+          const alto = Math.ceil(tramo.length / COLS);
+          tramo.forEach((p, k) => {
+            const col = Math.floor(k / alto), fila = k % alto;
+            const x = ML + col * ANCHO, yy = y + fila * FILA + 4;
+            const n = `${i + k + 1}.`;
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+            doc.text(n, x + 7, yy, { align: 'right' });
+            doc.setFont('helvetica', 'normal'); doc.setTextColor(...OSCURO);
+            ajustar(nombre(p), ANCHO - 11, 9);
+            doc.text(nombre(p), x + 9, yy);
+          });
+          i += tramo.length;
+          y += alto * FILA + 3;
+          if (i < g.gente.length) { pie(); doc.addPage(); y = cabeza(false); barra(true); }
+        }
+      });
+      pie();
+      const archivo = `${titulo}_Roster_${sesion || hoy}`.replace(/[\\/:*?"<>|]+/g, '').replace(/,?\s+/g, '_') + '.pdf';
+      doc.save(archivo);
+      window.toast(`Roster downloaded: ${archivo}`);
+    } catch (e) {
+      window.toast(`Could not create the PDF: ${e.message}`, true);
+    }
   }
 
   window.commPollMostrar = mostrar;
@@ -605,6 +664,6 @@
     commPollRemind:  () => recordar(),
     commPollRoster:  () => verRoster(),
     commPollCopy:    (btn) => copiar(btn),
-    commPollPrint:   () => imprimir(),
+    commPollPrint:   () => pdfRoster(),
   });
 })();

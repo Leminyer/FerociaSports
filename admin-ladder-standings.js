@@ -341,15 +341,16 @@
       // ── TABLE ────────────────────────────────────────────────
       let y = 28;
 
-      // Column definitions matching the image. Age and Coach / Self were
-      // carved out of the Player column, so Gender and Points stay exactly
-      // where they were and the table still ends at the right margin.
+      // Column definitions. Phone (4 dic) was carved out of Rank, Player, Age,
+      // Coach / Self and Gender, so Points stays exactly where it was and the
+      // table still ends at the right margin.
       const COL = {
-        rank:   { x: ML,          w: 14,  label: 'Rank',   align: 'center' },
-        player: { x: ML + 14,     w: 64,  label: 'Player', align: 'left'   },
-        age:    { x: ML + 78,     w: 16,  label: 'Age',    align: 'center' },
-        rating: { x: ML + 94,     w: 30,  label: 'Coach / Self', align: 'center' },
-        gender: { x: ML + 124,    w: 22,  label: 'Gender', align: 'center' },
+        rank:   { x: ML,          w: 12,  label: 'Rank',   align: 'center' },
+        player: { x: ML + 12,     w: 46,  label: 'Player', align: 'left'   },
+        phone:  { x: ML + 58,     w: 34,  label: 'Phone',  align: 'left'   },
+        age:    { x: ML + 92,     w: 12,  label: 'Age',    align: 'center' },
+        rating: { x: ML + 104,    w: 28,  label: 'Coach / Self', align: 'center' },
+        gender: { x: ML + 132,    w: 14,  label: 'Gender', align: 'center' },
         points: { x: ML + 146,    w: CW - 146, label: 'Points', align: 'center' },
       };
 
@@ -375,9 +376,12 @@
       const extrasFor = (p) => {
         const f = playerById.get(p.id) || p;
         const e = ageFrom(f.date_of_birth);
+        /* El teléfono como en la ficha del panel: "+1 (561) 302-6946". */
+        const tel = f.phone && window.FerociaPhone ? window.FerociaPhone.format(f.country_code, f.phone) : (f.phone || '');
         return {
           age:   e === null ? '—' : String(e),
           rating: `${ratingText(f.coach_rating)} / ${ratingText(f.self_rating)}`,
+          phone: tel || '—',
         };
       };
 
@@ -486,9 +490,12 @@
         fitText(name, COL.player.w - 4, 8.5);
         doc.text(name, COL.player.x + 2, y + ROW_H / 2 + 1.2);
 
-        // Age and Coach / Self rating
+        // Phone, Age and Coach / Self rating
         const extra = extrasFor(p);
         doc.setFont('helvetica', 'normal');
+        doc.setTextColor(...DARK);
+        fitText(extra.phone, COL.phone.w - 3, 7.5);
+        doc.text(extra.phone, COL.phone.x + 2, y + ROW_H / 2 + 1.2);
         doc.setFontSize(7.5);
         doc.setTextColor(...MUTED);
         doc.text(extra.age, COL.age.x + COL.age.w / 2, y + ROW_H / 2 + 1.2, { align: 'center' });
@@ -543,6 +550,9 @@
           const extra = extrasFor(p);
           const gender = p.gender === 'Male' ? 'M' : p.gender === 'Female' ? 'F' : '-';
           doc.setFont('helvetica', 'normal');
+          doc.setTextColor(...DARK);
+          fitText(extra.phone, COL.phone.w - 3, 7.5);
+          doc.text(extra.phone, COL.phone.x + 2, y + ROW_H / 2 + 1.2);
           doc.setFontSize(7.5);
           doc.setTextColor(...MUTED);
           doc.text(extra.age, COL.age.x + COL.age.w / 2, y + ROW_H / 2 + 1.2, { align: 'center' });

@@ -257,28 +257,6 @@
   .co-poll-group-name{flex-basis:120px;}
 }
 
-/* Imprimir sólo el roster: admin-comms-results.js lo copia a
-   #co-print-area, al final de la página, y pone la clase en <body>. */
-#co-print-area{display:none;}
-/* Al imprimir:
-   · se suelta el bloqueo de desplazamiento que pone la ventana abierta
-     (con él, algunos navegadores imprimen sólo la primera hoja);
-   · los grupos van uno debajo de otro, no en rejilla (una rejilla se
-     parte mal entre hojas), y los nombres de cada grupo en 3 columnas. */
-@media print{
-  html:has(body.co-print-roster),
-  body.co-print-roster{overflow:visible !important;height:auto !important;}
-  body.co-print-roster > *:not(#co-print-area){display:none !important;}
-  body.co-print-roster #co-print-area{display:block;}
-  body.co-print-roster #co-print-area .co-roster{margin:0;padding:0;border:none;}
-  body.co-print-roster #co-print-area .co-roster-copy,
-  body.co-print-roster #co-print-area [data-action="commPollPrint"]{display:none;}
-  body.co-print-roster #co-print-area .co-roster-cols{display:block;}
-  body.co-print-roster #co-print-area .co-roster-col{margin-bottom:12px;border:none;padding:0;}
-  body.co-print-roster #co-print-area .co-roster-col-head{break-after:avoid;}
-  body.co-print-roster #co-print-area .co-roster-list{columns:3;column-gap:24px;padding-left:28px;}
-}
-
 /* ── LAS OPCIONES DE LA PESTAÑA SEND ("Choose your audience") ───
    Diseño que pediste el 11 de octubre: cuatro tarjetas en dos columnas,
    cada una con su icono en un cuadro blanco, el nombre, una línea y una
