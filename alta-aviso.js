@@ -52,15 +52,17 @@
     const cuerpo = el('div', 'fa-texto');
     cuerpo.id = 'fa-texto';
 
+    /* 158 (decisión 3A): el mismo texto exista o no el correo en la lista,
+       para que nadie pueda averiguar quién está suscrito. */
     if (estado === 'sent') {
-      cuerpo.append(el('p', '', email ? 'We sent a confirmation email to:' : 'We sent you a confirmation email.'));
+      cuerpo.append(el('p', '', 'Thanks! Check your inbox:'));
       if (email) cuerpo.append(el('p', 'fa-correo', email));
-      cuerpo.append(el('p', '', 'Please check your inbox — including your spam folder — and click the confirmation link to complete your subscription.'));
+      cuerpo.append(el('p', '', 'If this email isn’t subscribed yet, we’ve sent it a confirmation link — click it to finish (check your spam folder too). Already subscribed? You don’t need to do anything.'));
     } else {
-      cuerpo.append(el('p', '', 'You’re on the list — but we couldn’t send your confirmation email just now.'));
+      cuerpo.append(el('p', '', 'Thanks! We couldn’t send a confirmation email just now.'));
       if (email) cuerpo.append(el('p', 'fa-correo', email));
       const p = el('p', '', 'Please write to ');
-      p.append(el('strong', '', 'contact@ferociasports.com'), document.createTextNode(' and we’ll send it again.'));
+      p.append(el('strong', '', 'contact@ferociasports.com'), document.createTextNode(' and we’ll take care of it.'));
       cuerpo.append(p);
     }
 

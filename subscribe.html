@@ -408,9 +408,9 @@
       <div class="success-icon">✅</div>
       <div class="success-title">Almost Done!</div>
       <div class="success-body" id="success-normal">
-        We sent a confirmation email to:<br>
+        Thanks! Check your inbox:<br>
         <span class="success-email" id="confirm-email-shown"></span>
-        Please check your inbox — including your spam folder — and click the confirmation link to complete your subscription.
+        If this email isn&rsquo;t subscribed yet, we&rsquo;ve sent it a confirmation link &mdash; click it to finish (check your spam folder too). Already subscribed? You don&rsquo;t need to do anything.
       </div>
       <!-- El servidor guardó a la persona pero NO pudo mandarle el
            correo. Antes se le enseñaba igualmente "te hemos enviado un
@@ -418,9 +418,9 @@
            para siempre — fuera de todos los envíos. Ahora se le dice la
            verdad y a quién escribir. -->
       <div class="success-body" id="success-sin-correo" style="display:none;">
-        You're on the list &mdash; but we couldn't send your confirmation email just now.<br>
+        Thanks! We couldn't send a confirmation email just now.<br>
         <span class="success-email" id="confirm-email-shown-2"></span>
-        Please write to <strong>contact@ferociasports.com</strong> and we'll send it again.
+        Please write to <strong>contact@ferociasports.com</strong> and we'll take care of it.
       </div>
     </div>
 
@@ -882,6 +882,8 @@
         unexpected:     'Something went wrong on our side. Please try again in a moment.',
         unexpected_response: 'We could not reach the subscription service. Please try again in a moment.',
         method_not_allowed:  'Something went wrong. Please try again.',
+        /* 158 (3A): demasiados intentos desde la misma conexión en una hora. */
+        demasiados_intentos: 'Too many attempts from this connection. Please wait a while and try again, or write to contact@ferociasports.com.',
       };
       /* Ajuste 21: lo de Turnstile se dice debajo de su casilla, no
          debajo del email (el email está bien). */

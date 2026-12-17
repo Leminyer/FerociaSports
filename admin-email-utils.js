@@ -135,6 +135,8 @@
     poll_missing:          'Could not prepare the poll, so nothing was sent — press Send again.',
     poll_links_incomplete: 'Could not prepare the answer links, so nothing was sent — press Send again.',
     poll_closed:           'This poll is already closed (its deadline passed), so it was not sent again.',
+    /* 158: la encuesta se creó antes de cambiar la clave de los enlaces. */
+    poll_links_stale:      'This poll was created before the security update, so its answer links no longer work. Nothing was sent — create a new poll.',
 
     /* Los recordatorios y los grupos por respuesta (entregable 7). */
     reminder_too_soon:     'A reminder already went out less than an hour ago. Nothing was sent — you can send another one hour after the last.',
