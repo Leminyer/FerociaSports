@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
 <!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
-<link rel="stylesheet" href="admin-coach.css?v=20261217a">
+<link rel="stylesheet" href="admin-coach.css?v=20261218a">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
@@ -40,7 +40,7 @@
 <script src="ferocia-boton.js?v=20261110a"></script>
 <!-- Hito 5 del portal: el captcha de Cloudflare para entrar (lo usa auth.js). -->
 <script src="ferocia-captcha.js?v=20261017a"></script>
-<script src="auth.js?v=20261217a"></script>
+<script src="auth.js?v=20261218a"></script>
 <script src="assets.js?v=20261013a"></script>
 <!-- En esta página no se carga ningún servicio de correo, y es a
      propósito: las pantallas que mandan correo lo hacen a través de las
@@ -216,6 +216,11 @@
     <button class="sb-toggle" id="sb-toggle-btn" type="button" title="Toggle sidebar" onclick="window.sbToggleSidebar()">
       <span class="sb-toggle-icon">»</span>
       <span class="sb-toggle-label">Collapse</span>
+    </button>
+    <!-- 161: verificación en dos pasos (admin-seguridad.js). Se ve al entrar. -->
+    <button class="sb-item" id="sb-seguridad" data-action="abrirSeguridad" type="button" hidden>
+      <span class="sb-item-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+      <span class="sb-item-label">Two-step verification</span>
     </button>
     <button class="sb-item" id="sign-out-btn" data-action="signOut" type="button" style="display:none;">
       <span class="sb-item-icon">
@@ -2973,6 +2978,18 @@
   </div>
 </div>
 
+<!-- 161: ventana "Two-step verification" (admin-seguridad.js). -->
+<div class="modal-bg" id="seg-modal">
+  <div class="modal coach-modal coach-modal-chico">
+    <button type="button" class="coach-cerrar" data-action="segCerrar" aria-label="Close">✕</button>
+    <div class="modal-title">Two-step verification</div>
+    <p class="coach-nota">When you sign in, you type a 6-digit code from an authenticator app. Add a second device (another phone or your iPad) so you can still sign in if you lose one.</p>
+    <div class="seg-lista" id="seg-lista"></div>
+    <div class="coach-error" id="seg-msg" role="status" hidden></div>
+    <div class="coach-pie"><button type="button" class="btn btn-primary" data-action="segAnadir">+ Add a device</button></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="edit-modal">
   <div class="modal" style="position:relative;">
     <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:8px;border:0.5px solid var(--divider-color);background:white;color:#e53935;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1;">✕</button>
@@ -3725,8 +3742,9 @@
      ficha del jugador, y cargado antes que los dos. -->
 <script src="source-labels.js?v=20260928b"></script>
 <script src="admin-state.js?v=20261127b"></script>
-<script src="admin-coach.js?v=20261217a"></script>
-<script src="admin-coaches.js?v=20261217a"></script>
+<script src="admin-coach.js?v=20261218a"></script>
+<script src="admin-coaches.js?v=20261218a"></script>
+<script src="admin-seguridad.js?v=20261218a"></script>
 <script src="admin-incident-reports.js?v=20261110a"></script>
 <script src="admin-ladder-selector.js?v=20261217a"></script>
 <script src="admin-orders.js?v=20260928b"></script>
@@ -3765,7 +3783,7 @@
 <!-- §105: los días de las clínicas (antes de app.js, que los usa al guardar). -->
 <script src="event-days.js?v=20261020a"></script>
 <script src="admin-event-days.js?v=20261020a"></script>
-<script src="app.js?v=20261217a"></script>
+<script src="app.js?v=20261218a"></script>
 
 <script src="tournament.js?v=20261217a"></script>
 <!-- §116 Auto Courts (SQL 131): las canchas automáticas del round robin. Después de tournament.js. -->

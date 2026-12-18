@@ -182,3 +182,32 @@
   color: #174CCC; font-size: 12px; font-weight: 700; text-decoration: underline;
   cursor: pointer; font-family: 'Montserrat', sans-serif;
 }
+
+/* ── 161: verificación en dos pasos (auth.js + admin-seguridad.js) ── */
+.auth-scr-ancha { max-width: 420px; }
+.auth-scr-centro { text-align: center; margin-top: 8px; }
+.auth-scr-pasos { font-size: 13px; color: #0d1f4a; line-height: 1.5; padding-left: 20px; margin: 0 0 12px; }
+.auth-scr-pasos li { margin-bottom: 6px; }
+.auth-scr-qr {
+  display: block; width: 190px; height: 190px; margin: 4px auto 8px;
+  background: #fff; border: 1px solid #d6dff5; border-radius: 10px; padding: 8px;
+}
+.auth-scr-clave {
+  display: inline-block; margin-top: 6px; font-family: 'Courier New', Courier, monospace;
+  font-size: 13px; font-weight: 700; color: #0d1f4a; letter-spacing: 1px; word-break: break-all;
+}
+.auth-scr-codigo { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 6px; }
+
+.seg-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.seg-fila {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border: 1px solid var(--border-color, #E5E7EB); border-radius: var(--radius-small, 8px); padding: 10px 12px;
+}
+.seg-nombre { font-size: 13px; font-weight: 700; }
+.cch-2fa { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
+  border-radius: 999px; padding: 3px 9px; background: #EEF2F7; color: #6B7280; margin-left: 6px; }
+.cch-2fa-on { background: rgba(36,188,150,.15); color: #138a6c; }
+
+/* 161: el botón "Two-step verification" sale sólo después de entrar
+   (.sb-item pone display, que si no taparía el atributo hidden). */
+#sb-seguridad[hidden] { display: none; }

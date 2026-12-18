@@ -1291,6 +1291,9 @@
     // Show the sign-out button now that we're authenticated
     const signOutBtn = document.getElementById('sign-out-btn');
     if (signOutBtn) signOutBtn.style.display = 'flex';
+    // 161: verificación en dos pasos (admin-seguridad.js), para ella y para los coaches.
+    const segBtn = document.getElementById('sb-seguridad');
+    if (segBtn) segBtn.hidden = false;
 
     window.app.rol = quien && quien.rol === 'coach' ? 'coach' : 'admin';
     if (window.app.rol === 'coach') {

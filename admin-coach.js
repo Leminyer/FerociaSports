@@ -29,7 +29,7 @@
   const EQUIVALE = { home: 'coach-home', players: 'coach-players', 'add-player': 'coach-players',
     'player-profile': 'coach-players' };
   const NAV_LIBRE = new Set(['sbGoHome', 'sbShowLadder', 'sbShowTournament', 'signOut',
-    'sbToggleMore', 'sbToggleSidebar']);
+    'sbToggleMore', 'sbToggleSidebar', 'abrirSeguridad']);   // 161: verificación en dos pasos
 
   const esCoach = () => !!(window.auth && window.auth.esCoach && window.auth.esCoach());
   const soloLectura = () => !!(window.auth && window.auth.soloLectura && window.auth.soloLectura());

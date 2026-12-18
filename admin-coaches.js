@@ -41,11 +41,14 @@
     invite_failed: 'Supabase could not send the invitation. Check the email and try again in a few minutes.',
     link_failed: 'The account could not be linked to the coach. Please try again.',
     not_authorized: 'Your session is not an active administrator.',
+    no_login: 'This coach has no login yet.',
+    reset_failed: 'Supabase could not reset it. Please try again in a few minutes.',
     mixed_divisions: 'This tournament has data from more than one division. Ask for help before giving it to a coach.',
   };
   const textoError = (r) => ERRORES[r && r.error] || 'Something went wrong. Please try again.';
 
   let coaches = [];
+  let con2fa = new Map();   // 161: coach_id -> tiene la verificación en dos pasos
 
   async function cargar() {
     const caja = $('cch-lista');
@@ -56,6 +59,12 @@
       if (caja) caja.innerHTML = '<div class="coach-vacio">Could not load the coaches. Did you run SQL 155?</div>';
       return;
     }
+    // 161: quién tiene la verificación en dos pasos (sin el SQL 161, nada).
+    con2fa = new Map();
+    try {
+      const filas = await rpc('admin_coaches_2fa');
+      (filas || []).forEach((f) => con2fa.set(Number(f.coach_id), f.tiene_2fa === true));
+    } catch (_) { /* SQL 161 sin instalar */ }
     pintar();
     cargarAsignar();
   }
@@ -70,13 +79,15 @@
     caja.innerHTML = coaches.map((c) => `
       <div class="cch-fila">
         <div class="cch-quien">
-          <div class="coach-fila-nombre">${esc(c.full_name)} <span class="cch-publico">${esc(c.public_name || '')}</span></div>
+          <div class="coach-fila-nombre">${esc(c.full_name)} <span class="cch-publico">${esc(c.public_name || '')}</span>${
+            c.login_email && con2fa.has(c.id) ? `<span class="cch-2fa${con2fa.get(c.id) ? ' cch-2fa-on' : ''}">${con2fa.get(c.id) ? '2FA on' : '2FA off'}</span>` : ''}</div>
           <div class="coach-fila-dato">${c.login_email ? 'Login: ' + esc(c.login_email) : 'No login yet'}${c.default_location ? ' · ' + esc(c.default_location) : ''}</div>
         </div>
         <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players</div>
         <span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>
         <div class="cch-botones">
           ${c.login_email ? '' : `<button type="button" class="btn btn-teal btn-sm" data-action="cchInvitar" data-id="${c.id}">Invite</button>`}
+          ${con2fa.get(c.id) ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchReset2fa" data-id="${c.id}">Reset 2FA</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-action="cchEditar" data-id="${c.id}">Edit</button>
         </div>
       </div>`).join('');
@@ -177,6 +188,36 @@
     }
   }
 
+  /* ─── 161: el coach perdió el teléfono ───────────────────── */
+  async function llamarFuncion(nombre, cuerpo) {
+    const { data: s } = await window.supabase.auth.getSession();
+    const token = s && s.session ? s.session.access_token : '';
+    const cfg = window.FEROCIA_CONFIG || {};
+    const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/${nombre}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${token}` },
+      body: JSON.stringify(cuerpo),
+    });
+    const datos = await r.json().catch(() => ({}));
+    return { ok: r.ok && datos.ok === true, datos };
+  }
+
+  async function reset2fa(c) {
+    const ok = await (window.app && window.app.confirmModal
+      ? window.app.confirmModal({ title: `Reset two-step verification for ${c.full_name}?`, danger: true, okLabel: 'Reset',
+          message: 'Use this only if the coach lost their phone. Their authenticator devices stop working, and they set up a new one the next time they sign in.' })
+      : Promise.resolve(false));
+    if (!ok) return;
+    try {
+      const r = await llamarFuncion('coach-mfa-reset', { coach_id: c.id });
+      if (!r.ok) { toast(textoError(r.datos), true); return; }
+      toast('Two-step verification reset');
+      cargar();
+    } catch (e) {
+      toast('Could not reach the server. Please try again.', true);
+    }
+  }
+
   /* ─── Asignar escalera o torneo ──────────────────────────── */
   async function cargarAsignar() {
     const tipo = $('cch-as-tipo');
@@ -223,6 +264,7 @@
     cchCerrar: () => $('cch-modal').classList.remove('open'),
     cchCerrarInv: () => $('cch-inv-modal').classList.remove('open'),
     cchAsignar: asignar,
+    cchReset2fa: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) reset2fa(c); },
   });
 
   window.AdminPageLoaders.coaches = cargar;

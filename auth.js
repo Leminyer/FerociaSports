@@ -446,6 +446,204 @@
     });
   }
 
+  // ─── 161: VERIFICACIÓN EN DOS PASOS (2FA) ─────────────────
+  /* Al entrar, la administradora y los coaches ponen el código de 6
+     números de su app de autenticación (si ya la configuraron) o la
+     configuran (obligatorio desde el SQL 161b; antes se puede dejar
+     para luego). La protección de verdad está en la base (SQL 161:
+     sin el código no da nada); estas pantallas sólo lo piden. */
+  const LUEGO_2FA = 'ferocia-2fa-luego';
+  const luego2fa = {
+    leer() { try { return window.sessionStorage.getItem(LUEGO_2FA) === '1'; } catch (_) { return false; } },
+    poner() { try { window.sessionStorage.setItem(LUEGO_2FA, '1'); } catch (_) { /* sin almacenamiento */ } },
+  };
+
+  const CODIGO_HTML = `
+          <label class="auth-scr-label" for="auth-2fa-codigo">6-digit code</label>
+          <input class="auth-scr-input auth-scr-codigo" type="text" id="auth-2fa-codigo" inputmode="numeric"
+                 autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <div class="auth-scr-error" id="auth-2fa-error" hidden></div>`;
+
+  /* Lee el código de 6 números, lo verifica con verificar(codigo) y
+     resuelve cuando es correcto. */
+  function esperarCodigo(el, verificar) {
+    return new Promise((resolve) => {
+      const form = el.querySelector('#auth-2fa-form');
+      const campo = el.querySelector('#auth-2fa-codigo');
+      const err = el.querySelector('#auth-2fa-error');
+      const btn = el.querySelector('#auth-2fa-btn');
+      campo.focus();
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const codigo = campo.value.replace(/\s+/g, '');
+        err.hidden = true;
+        if (!/^[0-9]{6}$/.test(codigo)) { err.textContent = 'Type the 6 numbers your app shows.'; err.hidden = false; return; }
+        btn.disabled = true;
+        const ok = await verificar(codigo);
+        btn.disabled = false;
+        if (typeof ok === 'string') { err.textContent = ok; err.hidden = false; return; }
+        if (!ok) {
+          err.textContent = "That code didn't work. Codes change every 30 seconds: type the current one. If it keeps failing, check that your phone's time is set automatically.";
+          err.hidden = false;
+          campo.select();
+          return;
+        }
+        resolve();
+      });
+    });
+  }
+
+  /* Ya tiene la app configurada: pide el código. */
+  async function pedirCodigo() {
+    hideBootOverlay();
+    hideLoginModal();
+    const el = capaCoach();
+    el.innerHTML = `
+      <div class="auth-scr-card">
+        <h2 class="auth-scr-title">Ferocia Sports Center</h2>
+        <div class="auth-scr-sub">Two-step verification</div>
+        <p class="auth-scr-text">Open your authenticator app and type the 6-digit code for FEROCIA.</p>
+        <form id="auth-2fa-form" novalidate>${CODIGO_HTML}
+          <button type="submit" class="auth-scr-btn" id="auth-2fa-btn">Verify</button>
+        </form>
+        <p class="auth-scr-hint auth-scr-centro">Lost your phone? Use your other device, or contact FEROCIA.</p>
+        <button type="button" class="auth-scr-link" id="auth-2fa-salir">Sign out</button>
+      </div>`;
+    el.querySelector('#auth-2fa-salir').addEventListener('click', signOut);
+    el.hidden = false;
+    await esperarCodigo(el, async (codigo) => {
+      const { data: lf, error: e1 } = await sb.auth.mfa.listFactors();
+      const lista = (!e1 && lf && lf.totp) || [];
+      if (!lista.length) return 'We could not check your devices. Please try again in a moment.';
+      // Cada dispositivo (teléfono, iPad) tiene su propia clave: se prueba
+      // el código con cada uno hasta que uno lo acepte.
+      for (const factor of lista) {
+        const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code: codigo });
+        if (!error) return true;
+      }
+      return false;
+    });
+    hideCoachScreen();
+  }
+
+  /* El código QR que da Supabase, como imagen (sólo SVG). */
+  function srcQr(qr) {
+    const t = String(qr || '');
+    if (t.startsWith('data:image/svg+xml')) return t;
+    if (t.trim().startsWith('<svg')) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t);
+    return '';
+  }
+
+  /* Configurar un dispositivo. opciones: { obligatorio, cancelable, titulo }.
+     Resuelve true si quedó configurado, false si eligió "Not now" o "Cancel". */
+  async function configurarDosPasos(opciones) {
+    const o = opciones || {};
+    hideBootOverlay();
+    hideLoginModal();
+    const el = capaCoach();
+    el.innerHTML = '<div class="auth-scr-card"><p class="auth-scr-text">Preparing…</p></div>';
+    el.hidden = false;
+    // Restos de un intento anterior sin terminar: se quitan.
+    try {
+      const { data: lf } = await sb.auth.mfa.listFactors();
+      for (const f of ((lf && lf.all) || [])) {
+        if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
+      }
+    } catch (_) { /* sigue */ }
+    // Supabase no admite dos dispositivos con el mismo nombre.
+    const nombre = 'FEROCIA ' + new Date().toISOString().slice(0, 19).replace('T', ' ') + ' ' + Math.random().toString(36).slice(2, 6);
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nombre });
+    const qr = data && data.totp ? srcQr(data.totp.qr_code) : '';
+    if (error || !qr) {
+      el.innerHTML = `
+        <div class="auth-scr-card">
+          <h2 class="auth-scr-title">Ferocia Sports Center</h2>
+          <p class="auth-scr-text">We couldn't start the setup. Please try again in a minute.</p>
+          <button type="button" class="auth-scr-btn" id="auth-2fa-otra">Try again</button>
+          ${o.cancelable ? '<button type="button" class="auth-scr-link" id="auth-2fa-no">Cancel</button>'
+                         : '<button type="button" class="auth-scr-link" id="auth-2fa-salir">Sign out</button>'}
+        </div>`;
+      if (!o.cancelable) el.querySelector('#auth-2fa-salir').addEventListener('click', signOut);
+      const otra = await new Promise((r) => {
+        el.querySelector('#auth-2fa-otra').addEventListener('click', () => r(true));
+        const no = el.querySelector('#auth-2fa-no');
+        if (no) no.addEventListener('click', () => r(false));
+      });
+      if (!otra) { hideCoachScreen(); return false; }
+      return configurarDosPasos(o);
+    }
+    const clave = String(data.totp.secret || '').replace(/(.{4})/g, '$1 ').trim();
+    const salida = o.cancelable
+      ? '<button type="button" class="auth-scr-link" id="auth-2fa-no">Cancel</button>'
+      : (o.obligatorio ? '' : '<button type="button" class="auth-scr-link" id="auth-2fa-no">Not now</button>');
+    el.innerHTML = `
+      <div class="auth-scr-card auth-scr-ancha">
+        <h2 class="auth-scr-title">Ferocia Sports Center</h2>
+        <div class="auth-scr-sub">${escTexto(o.titulo || 'Set up two-step verification')}</div>
+        <ol class="auth-scr-pasos">
+          <li>Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or 1Password).</li>
+          <li>In the app, add an account and scan this code:</li>
+        </ol>
+        <img class="auth-scr-qr" id="auth-2fa-qr" alt="QR code to scan with your authenticator app">
+        <p class="auth-scr-hint auth-scr-centro">Can't scan it? Type this key instead:<br><code class="auth-scr-clave">${escTexto(clave)}</code></p>
+        <ol class="auth-scr-pasos" start="3"><li>Type the 6-digit code the app shows.</li></ol>
+        <form id="auth-2fa-form" novalidate>${CODIGO_HTML}
+          <button type="submit" class="auth-scr-btn" id="auth-2fa-btn">Verify and turn on</button>
+        </form>
+        ${salida}
+        ${o.cancelable ? '' : '<button type="button" class="auth-scr-link" id="auth-2fa-salir">Sign out</button>'}
+      </div>`;
+    el.querySelector('#auth-2fa-qr').src = qr;
+    if (!o.cancelable) el.querySelector('#auth-2fa-salir').addEventListener('click', signOut);
+    const factorId = data.id;
+    const resultado = await new Promise((resolve) => {
+      const no = el.querySelector('#auth-2fa-no');
+      if (no) no.addEventListener('click', async () => {
+        try { await sb.auth.mfa.unenroll({ factorId }); } catch (_) { /* queda sin confirmar: se limpia la próxima vez */ }
+        resolve(false);
+      });
+      esperarCodigo(el, async (codigo) => {
+        const { error: e2 } = await sb.auth.mfa.challengeAndVerify({ factorId, code: codigo });
+        return !e2;
+      }).then(() => resolve(true));
+    });
+    hideCoachScreen();
+    return resultado;
+  }
+
+  /* Al entrar: ¿qué es esta cuenta y qué le falta? (mi_acceso, SQL 161).
+     Sin el SQL 161 instalado, se entra como antes. */
+  async function accesoDosPasos() {
+    try {
+      const { data, error } = await sb.rpc('mi_acceso');
+      if (error) {
+        if (error.code === 'PGRST202') return { sin161: true };
+        console.error('[Ferocia auth] 2FA check error:', error);
+        return { checkFailed: true };
+      }
+      return { acc: data };
+    } catch (err) {
+      console.error('[Ferocia auth] 2FA check threw:', err);
+      return { checkFailed: true };
+    }
+  }
+
+  /* Con la 2FA puesta, Supabase sólo deja cambiar la contraseña después
+     del código: el enlace de "Forgot password?" lo pide primero. */
+  async function codigoAntesDeClave() {
+    const m = await accesoDosPasos();
+    if (m.acc && m.acc.rol && m.acc.tiene_2fa && !m.acc.con_codigo) await pedirCodigo();
+  }
+
+  async function asegurarDosPasos(acc) {
+    if (!acc || !acc.rol || acc.con_codigo) return;
+    if (acc.tiene_2fa) { await pedirCodigo(); return; }
+    if (acc.obligatorio) { await configurarDosPasos({ obligatorio: true }); return; }
+    if (luego2fa.leer()) return;
+    const hecho = await configurarDosPasos({ obligatorio: false });
+    if (!hecho) luego2fa.poner();
+  }
+
   /* El enlace del correo (invitación o "Forgot password?") vuelve con
      la sesión en el "#" de la dirección. Se lee una vez, se borra de la
      barra de direcciones y se devuelve qué hacer. */
@@ -577,6 +775,7 @@
   // service error) shows a separate retry-able screen instead, since
   // that's not a confirmed rejection.
   async function requireAuth(onAuthed) {
+    let pidiendoClave = false;   // pantalla de contraseña o de 2FA abierta
     /* 160: lo que decide qué ve cada uno. onAuthed(session, { rol, coach }). */
     const decidir = (session, r, retry) => {
       if (r.rol === 'admin') {
@@ -596,6 +795,22 @@
       return false;
     };
     const runCheck = async (session) => {
+      /* 161: antes de nada, la verificación en dos pasos (si es del
+         equipo). Un coach en pausa ve su pantalla sin pedir código. */
+      const m = await accesoDosPasos();
+      if (m.checkFailed) { showCheckFailedScreen(() => runCheck(session)); return false; }
+      if (m.acc && m.acc.rol) {
+        if (m.acc.rol === 'coach') {
+          const { data: ca, error: eCa } = await sb.rpc('coach_acceso');
+          if (eCa) { showCheckFailedScreen(() => runCheck(session)); return false; }
+          if (ca && ca.status === 'paused') { showPausedScreen(); return false; }
+        }
+        pidiendoClave = true;
+        await asegurarDosPasos(m.acc);
+        pidiendoClave = false;
+        const { data: s2 } = await sb.auth.getSession();
+        if (s2 && s2.session) session = s2.session;
+      }
       const r = await checkRol(session);
       const ok = decidir(session, r, () => runCheck(session));
       return ok !== false;
@@ -604,7 +819,6 @@
     /* 160: vuelta desde el enlace de un correo (invitación del coach o
        "Forgot password?"): se entra con esa sesión, se elige la
        contraseña y sólo entonces se sigue. */
-    let pidiendoClave = false;
     const enlace = leerEnlace();
     if (enlace && enlace.error) {
       avisoEnLogin(enlace.error);
@@ -617,6 +831,7 @@
         avisoEnLogin('This link is not valid anymore. Use "Forgot password?" to get a new one.');
       } else {
         marcaClave.poner(enlace.tipo);
+        await codigoAntesDeClave();
         await pedirContrasena(enlace.tipo, nueva && nueva.user ? nueva.user.email : '');
         pidiendoClave = false;
       }
@@ -625,6 +840,7 @@
       const s0 = await waitForAuth();
       if (s0) {
         pidiendoClave = true;
+        await codigoAntesDeClave();
         await pedirContrasena(marcaClave.leer(), s0.user ? s0.user.email : '');
         pidiendoClave = false;
       } else {
@@ -687,5 +903,7 @@
     coach: () => (estado.coach ? { ...estado.coach } : null),
     esCoach: () => estado.rol === 'coach',
     soloLectura: () => estado.rol === 'coach' && !!estado.coach && estado.coach.status === 'read_only',
+    /* 161: "Add another device" desde la ventana de seguridad. */
+    anadirDispositivo: () => configurarDosPasos({ cancelable: true, titulo: 'Add another device' }),
   };
 })();
