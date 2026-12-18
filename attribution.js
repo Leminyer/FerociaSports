@@ -121,7 +121,7 @@
   function normalizarCampana(valor) {
     var v = texto(valor).toLowerCase();
     if (String.prototype.normalize) {
-      v = v.normalize('NFD').replace(/[̀-ͯ]/g, '');   // quita acentos
+      v = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '');   // quita acentos
     }
     v = v.replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
     return v ? v.slice(0, 100) : null;

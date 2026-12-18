@@ -170,7 +170,7 @@
   }
 
   const nombreArchivo = (torneo) => {
-    const base = String(torneo.name || 'tournament').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    const base = String(torneo.name || 'tournament').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'tournament';
     return `DUPR-${base}${torneo.date ? `-${torneo.date}` : ''}.csv`;
   };

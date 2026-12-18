@@ -222,7 +222,7 @@
   /** Para comparar lo tecleado con la lista sin que estorben acentos
       ni mayúsculas: "BOCA ratón" tiene que encontrar "Boca Raton". */
   const _plano = (s) => String(s ?? '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
   let _estilosPuestos = false;
   const _ponerEstilos = () => {

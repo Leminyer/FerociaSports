@@ -146,10 +146,6 @@
   .player-expand-value{font-size:12px;font-weight:700;color:var(--text);}
   .player-expand-empty{font-size:12px;font-weight:600;color:#d0d5e8;font-style:italic;}
   .player-expand-div{width:1px;height:28px;background:var(--divider-color);flex-shrink:0;}
-  .player-ind{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;position:relative;cursor:default;}
-  .player-ind-tip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--text);color:white;font-size:10px;font-weight:600;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:99;pointer-events:none;}
-  .player-ind-tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top-color:var(--text);}
-  .player-ind:hover .player-ind-tip{display:block;}
   .pill{font-size:9px;font-weight:800;padding:3px 9px;border-radius:99px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;}
   .pill-ladder{background:#e8f0ff;color:var(--blue);}
   .pill-tourney{background:rgba(198,242,33,0.25);color:#4a5e00;}

@@ -93,6 +93,8 @@
   }
 
   async function alTocar(ev) {
+    // 162: un coach de sólo lectura no hace check-in (tampoco con el teclado).
+    if (window.CoachMode && window.CoachMode.soloLectura && window.CoachMode.soloLectura()) return;
     const chip = ev.target.closest('[data-ci-player]');
     const todos = ev.target.closest('[data-ci-todos]');
     if (!chip && !todos) return;

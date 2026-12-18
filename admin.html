@@ -22,13 +22,13 @@
      file. ORDER MATTERS: later rules of equal specificity win, so these
      four must stay in this sequence. See the header of admin-layout.css. -->
 <link rel="stylesheet" href="admin-layout.css?v=20261012a">
-<link rel="stylesheet" href="admin-components.css?v=20261110a">
+<link rel="stylesheet" href="admin-components.css?v=20261218b">
 <link rel="stylesheet" href="admin-pages.css?v=20261124d">
 <link rel="stylesheet" href="admin-comms-hub.css?v=20261204a">
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
 <!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
-<link rel="stylesheet" href="admin-coach.css?v=20261218a">
+<link rel="stylesheet" href="admin-coach.css?v=20261218b">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
@@ -3737,7 +3737,7 @@
 <!-- Loaded before every admin-* module: three of them call
      FerociaPhone.format() when rendering. -->
 <script src="country-codes.js?v=20261013a"></script>
-<script src="location-fields.js?v=20260929a"></script>
+<script src="location-fields.js?v=20261218b"></script>
 <!-- Etiquetas y colores del origen. Compartido por Promotions y la
      ficha del jugador, y cargado antes que los dos. -->
 <script src="source-labels.js?v=20260928b"></script>
@@ -3768,7 +3768,7 @@
 <script src="admin-delivery-problems.js?v=20261014a"></script>
 <script src="admin-comms-hub.js?v=20261103c"></script>
 <script src="admin-comms-results.js?v=20261204a"></script>
-<script src="admin-promotions.js?v=20261124b"></script>
+<script src="admin-promotions.js?v=20261218b"></script>
 <script src="admin-subscriber-reminder.js?v=20261005a"></script>
 <script src="admin-newsletter.js?v=20261124a"></script>
 <!-- TEMPORARY: fills in missing dates of birth from a CSV import.
@@ -3778,17 +3778,17 @@
 <!-- §124: DUPR ID (antes de admin-players.js y admin-promotions.js; los usa al guardar). -->
 <script src="admin-dupr.js?v=20261124a"></script>
 <!-- §126: botón "DUPR results" de los torneos (descarga el CSV para DUPR). -->
-<script src="admin-dupr-export.js?v=20261124a"></script>
+<script src="admin-dupr-export.js?v=20261218b"></script>
 <script src="admin-players.js?v=20261124b"></script>
 <!-- §105: los días de las clínicas (antes de app.js, que los usa al guardar). -->
 <script src="event-days.js?v=20261020a"></script>
 <script src="admin-event-days.js?v=20261020a"></script>
 <script src="app.js?v=20261218a"></script>
 
-<script src="tournament.js?v=20261217a"></script>
+<script src="tournament.js?v=20261218b"></script>
 <!-- §116 Auto Courts (SQL 131): las canchas automáticas del round robin. Después de tournament.js. -->
 <script src="admin-auto-courts.js?v=20261124a"></script>
-<script src="admin-checkin.js?v=20261123a"></script>
+<script src="admin-checkin.js?v=20261218b"></script>
 <!-- §122 canchas del bracket (SQL 142). Después de admin-auto-courts.js. -->
 <script src="admin-bracket-courts.js?v=20261124a"></script>
 <!-- §132 Team Challenge de los torneos (SQL 150). Después de tournament.js y admin-checkin.js. -->

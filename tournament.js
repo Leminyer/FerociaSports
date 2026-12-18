@@ -2377,7 +2377,7 @@ function renderCategory(cat, teams, rrMatches, bracketMatches, tournament, group
         <div style="margin-bottom:14px;">${teamsAdvHtml}</div>
 
         ${cfgLbl('Bracket Type')}
-        <div style="margin-bottom:14px;">${bracketTypeHtml}</div>
+        <div class="t-bb-tipo" style="margin-bottom:14px;">${bracketTypeHtml}</div>
 
         ${cfgDivider}
 
@@ -4130,6 +4130,7 @@ function singleEliminationLabel(format) {
 
 
 async function openScoreModal(type, matchId, teamAId, teamBId, catId) {
+  _smForfeitPrevio = null;   // 162
   if (!teamAId || !teamBId) { tToast('This match is waiting for previous results.', true); return; }
 
   let match;
@@ -4138,6 +4139,10 @@ async function openScoreModal(type, matchId, teamAId, teamBId, catId) {
   } else {
     [match] = await tApi(`tournament_bracket_matches?id=eq.${matchId}&select=*`);
   }
+  // 162: si el partido ya tenía forfeit y se guarda un marcador jugado, se le
+  // quita la marca (sólo a ESTE partido; ver saveMatch). También en best-of.
+  _smForfeitPrevio = match && match.forfeit_team_id
+    ? { type, matchId: Number(matchId), ganador: match.winner_id } : null;
   const [cat] = await tApi(`tournament_categories?id=eq.${catId}&select=*`);
   const teams = await tApi(`tournament_teams?category_id=eq.${catId}&select=*`);
   const tMap = {}; teams.forEach(t => tMap[t.id] = t);
@@ -4370,6 +4375,9 @@ function smToggleForfeit(side) {
 }
 
 
+/* 162: partido abierto en el modal que ya tenía forfeit ({ type, matchId, ganador }). */
+let _smForfeitPrevio = null;
+
 async function saveMatch(type, matchId, teamAId, teamBId, catId) {
   // ── §116 Auto Courts: la cancha la pone el sistema ───────────────────
   // (#t-auto-court sólo existe en el modal de una categoría con Auto Courts.)
@@ -4544,10 +4552,19 @@ async function saveMatch(type, matchId, teamAId, teamBId, catId) {
       // Save court + scores + mark completed
       // (§116: con Auto Courts la cancha no se manda — ya la tiene el partido.)
       const table = type === 'rr' ? 'tournament_rr_matches' : 'tournament_bracket_matches';
+      const quitarForfeit = !!_smForfeitPrevio && _smForfeitPrevio.type === type
+        && _smForfeitPrevio.matchId === Number(matchId);
+      // 162: en el bracket, el forfeit ya llenó solo los partidos siguientes
+      // (también el del 3er puesto). Cambiar aquí quién ganó los dejaría mal.
+      if (quitarForfeit && type === 'bracket' && Number(winnerId) !== Number(_smForfeitPrevio.ganador)) {
+        tToast('This bracket match was a forfeit and the next matches were already filled from it. You can correct the score, but not change the winner here.', true);
+        return;
+      }
       await tApi(`${table}?id=eq.${matchId}`, 'PATCH', {
         ...(autoEl ? {} : { court: courtNum }),
         score_a: sa, score_b: sb, winner_id: winnerId, status: 'completed',
         ...(gamesToSave ? { games: gamesToSave } : {}),
+        ...(quitarForfeit ? { forfeit_team_id: null } : {}),   // 162: corregido a un marcador jugado
       });
       if (type === 'bracket') {
         await advanceBracket(matchId, winnerId, teamAId === winnerId ? teamBId : teamAId, catId);

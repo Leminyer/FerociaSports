@@ -2686,7 +2686,7 @@
     const v = escrita || ETIQUETA_POR_TIPO[campaignType] || 'ANNOUNCEMENT';
     // Mayúsculas y sin acentos: la cabecera es una etiqueta corta, y así
     // se ve igual la escriba quien la escriba.
-    return v.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().slice(0, 24);
+    return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().slice(0, 24);
   };
 
   /* Los marcadores fuera.
