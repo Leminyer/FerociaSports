@@ -84,9 +84,10 @@
       return;
     }
     try {
-      const rows = await api(
+      // 160: para un coach, los nombres salen de SUS jugadores (admin-coach.js).
+      const rows = await (window.CoachMode ? window.CoachMode.conJugadores.bind(window.CoachMode) : (x) => x)(await api(
         `ladder_players?select=*,players(*)&ladder_id=eq.${AdminState.currentLadder.id}`,
-      );
+      ));
       AdminState.ladderPlayers = rows
         .filter((r) => r.players)
         .map((r) => ({ ...r.players, ladder_status: r.status || 'active' }));

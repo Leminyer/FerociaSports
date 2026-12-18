@@ -203,7 +203,8 @@
       ]);
       // Try visits table separately so we can detect if it exists
       let visits = [];
-      try {
+      // 160: las visitas son de la administradora; el coach no las pide.
+      if (!(window.CoachMode && window.CoachMode.esCoach())) try {
         visits = await api('link_visits?select=ladder_id,tournament_id,visited_at&order=visited_at.desc');
         _visitsTableExists = true;
       } catch(_) {
@@ -334,6 +335,7 @@
 
   // Record a visit/share event in link_visits table — exposed on window for inline onclick
   const _recordShareVisit = async (url) => {
+    if (window.CoachMode && window.CoachMode.esCoach()) return;   // 160: sólo la administradora
     try {
       // Parse ladder_id or tournament_id from URL
       const urlObj = new URL(url);

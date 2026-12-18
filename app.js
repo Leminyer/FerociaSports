@@ -76,6 +76,9 @@
       'reviews':      ['sb-reviews',     null],   // §113
       'share':        ['sb-share',       null],
       'match-hub':    ['sb-match-hub',   null],
+      'coaches':      ['sb-coaches',     null],   // 160
+      'coach-home':   ['sb-home',        'bn-home'],      // 160: inicio del coach
+      'coach-players': ['sb-players',    'bn-players'],   // 160: jugadores del coach
     };
     const ids = maps[pageOrKey] || [];
     ids.forEach(id => { if (id) { const el = document.getElementById(id); if (el) el.classList.add('active'); } });
@@ -356,6 +359,14 @@
   };
 
   const goHome = () => {
+    // 160: el coach tiene su propio inicio (sin el Dashboard de la administradora).
+    if (window.CoachMode && window.CoachMode.esCoach()) {
+      AdminState.currentLadder = null;
+      const selC = document.getElementById('ladder-selector');
+      if (selC) selC.value = '';
+      showPage('home', document.getElementById('sb-home'));
+      return;
+    }
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     document.getElementById('page-home').classList.add('active');
     sbSetActive('home');
@@ -447,6 +458,9 @@
 
 
   const showPage = (name, btn) => {
+    /* 160: en el panel de un coach, sólo sus páginas (admin-coach.js). */
+    const pedida = name;
+    if (window.CoachMode) name = window.CoachMode.pagina(name);
     document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
     const pageEl = document.getElementById(`page-${name}`);
     if (pageEl) pageEl.classList.add('active');
@@ -478,11 +492,13 @@
     if (name === 'player-claims') window.AdminPageLoaders.playerClaims?.();
     if (name === 'player-safety') window.AdminPageLoaders.playerSafety?.();
     if (name === 'photo-requests') window.AdminPageLoaders.photoRequests?.();   // §123
-    if (name === 'ladder') window.AdminPageLoaders.eventPhotosLadder?.();   // §123: fotos de la escalera
+    if (name === 'ladder' && !window.CoachMode?.esCoach()) window.AdminPageLoaders.eventPhotosLadder?.();   // §123: fotos de la escalera (sólo admin)
+    if (window.CoachMode) window.CoachMode.alMostrar(pedida, name);   // 160: inicio y jugadores del coach
     if (name === 'play-games') window.AdminPageLoaders.playGames?.();
     if (name === 'portal-activity') window.AdminPageLoaders.portalActivity?.();
     if (name === 'reviews') window.AdminPageLoaders.reviews?.();   // §113
     if (name === 'lessons') window.AdminPageLoaders.lessons?.();   // §118
+    if (name === 'coaches') window.AdminPageLoaders.coaches?.();   // 160
 
     if (name === 'events') loadEventsPage();
     if (name === 'newsletter' && window.loadNewsletterPage) window.loadNewsletterPage();
@@ -1264,17 +1280,35 @@
 
   // Wait for auth before loading any data. requireAuth() shows the
   // login modal if not signed in; once signed in, our callback fires.
-  window.auth.requireAuth((session) => {
+  /* 160: los módulos que son sólo de la administradora (contadores,
+     reviews, Play, fotos, lecciones…) esperan a esta promesa, que para
+     un coach no se cumple nunca. */
+  window.app.adminReady = new Promise((resolve) => {
+    window.app._resolveAdminReady = resolve;
+  });
+
+  window.auth.requireAuth((session, quien) => {
     // Show the sign-out button now that we're authenticated
     const signOutBtn = document.getElementById('sign-out-btn');
     if (signOutBtn) signOutBtn.style.display = 'flex';
 
-    // Show who's signed in, top-right
-    loadAdminIdentity(session);
+    window.app.rol = quien && quien.rol === 'coach' ? 'coach' : 'admin';
+    if (window.app.rol === 'coach') {
+      // 160: panel del coach — su inicio, su menú y sus escaleras.
+      window.CoachMode.montar();
+      window.loadLadderSelector();
+    } else {
+      // Show who's signed in, top-right
+      loadAdminIdentity(session);
 
-    // Kick off the data load — dashboard first since it's the home page
-    loadDashboard();
-    window.loadLadderSelector();
+      // Kick off the data load — dashboard first since it's the home page
+      loadDashboard();
+      window.loadLadderSelector();
+      if (window.app._resolveAdminReady) {
+        window.app._resolveAdminReady();
+        window.app._resolveAdminReady = null;
+      }
+    }
 
     // Let tournament.js (and anything else waiting on auth) proceed
     if (window.app._resolveAuthReady) {

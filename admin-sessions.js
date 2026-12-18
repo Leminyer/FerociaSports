@@ -303,7 +303,7 @@
                 <!-- Solid orange with a count when this court has incidents,
                      so a closed session from months ago still shows at a
                      glance that something was reported. -->
-                <button class="sess-edit-btn" data-action="openIncidentReportForSession" data-date="${esc(s.session_date)}" data-time="${esc(s.session_time || '')}" data-court="${s.court_group}"
+                <button class="sess-edit-btn solo-admin" data-action="openIncidentReportForSession" data-date="${esc(s.session_date)}" data-time="${esc(s.session_time || '')}" data-court="${s.court_group}"
                   title="${courtIncidents.length ? `${courtIncidents.length} incident report${courtIncidents.length !== 1 ? 's' : ''} on this court — click to add another` : 'Report an incident'}"
                   style="${courtIncidents.length
                     ? 'border-color:var(--orange);background:var(--orange);color:white;width:auto;padding:0 9px;gap:5px;font-family:\'Inter\',sans-serif;font-size:11px;font-weight:800;'
@@ -527,9 +527,9 @@
     const gnum = btn.dataset.gnum;
     const date = btn.dataset.date;
     const court = btn.dataset.court;
-    const rows = await api(
+    const rows = await (window.CoachMode ? window.CoachMode.conJugadores.bind(window.CoachMode) : (x) => x)(await api(
       `matches?id=in.(${ids.join(',')})&select=*,players(first_name,last_name)`,
-    );
+    ));   // 160: nombres para el coach
     if (!rows.length) { toast('Could not load game data.', true); return; }
     const isVoided = rows[0].score_for === null;
     const modalBody = document.getElementById('edit-game-body');
@@ -781,7 +781,7 @@
     } else {
       document.getElementById('entry-no-ladder').style.display = 'none';
       document.getElementById('entry-form').style.display = 'block';
-      if (!AdminState.allPlayers.length) AdminState.allPlayers = await api('players?select=*&order=first_name');
+      if (!AdminState.allPlayers.length) AdminState.allPlayers = await (window.CoachMode ? window.CoachMode.jugadores('first_name') : api('players?select=*&order=first_name'));   // 160
       if (!AdminState.ladderPlayers.length) await window.loadLadderPlayers();
       renderPlayerDropdown('');
     }

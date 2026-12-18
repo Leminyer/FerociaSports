@@ -836,7 +836,7 @@
     if (!esNuestro) return;
     const codigo = q.get('code'), error = q.get('error');
     history.replaceState(null, '', location.pathname + location.hash);
-    try { await window.app.authReady; } catch (_) { return; }
+    try { await (window.app.adminReady || window.app.authReady); } catch (_) { return; }
     _tab = 'settings';
     if (window.showPage) window.showPage('lessons', $('sb-lessons'));
     if (error) { window.toast('Google Calendar was not connected (you cancelled, or Google said no). You can try again.', true); return; }

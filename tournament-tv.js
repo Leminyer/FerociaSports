@@ -146,8 +146,9 @@
 
   async function nombreDelTorneo() {
     try {
-      const [t] = await window.api(`tournaments?id=eq.${torneoId}&select=name`);
+      const [t] = await window.api(`tournaments?id=eq.${torneoId}&select=name,coach_id,location`);
       if (t) { document.getElementById('tv-torneo').textContent = t.name; document.title = `${t.name} — Live Courts`; }
+      if (t && window.FerociaAnfitrion) window.FerociaAnfitrion.pintar('tv-anfitrion', t);   // 160: Hosted by
     } catch (_) { /* sin nombre: sigue igual */ }
   }
 

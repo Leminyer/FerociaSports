@@ -92,6 +92,17 @@
       #auth-login-modal .auth-captcha { display: flex; justify-content: center; }
       #auth-login-modal .auth-captcha:not(.is-visible) { height: 0; overflow: hidden; }
       #auth-login-modal .auth-captcha.is-visible { min-height: 65px; margin-bottom: 14px; }
+      /* 160: "Forgot password?" y su aviso (coaches y administradora). */
+      #auth-login-modal button.auth-link {
+        width: auto; padding: 4px 0; margin: 14px auto 0; display: block;
+        background: none; color: #174CCC; font-size: 12px; font-weight: 700;
+        letter-spacing: 0; text-transform: none; text-decoration: underline;
+      }
+      #auth-login-modal .auth-note {
+        display: none; font-size: 12px; color: #0d1f4a; font-weight: 600;
+        margin-top: 12px; text-align: center; padding: 10px;
+        background: #eef3ff; border-radius: 6px; line-height: 1.45;
+      }
     `;
     document.head.appendChild(style);
 
@@ -101,7 +112,7 @@
     modal.innerHTML = `
       <div class="auth-card">
         <h2>Ferocia Sports Center</h2>
-        <div class="auth-sub">Admin Sign In</div>
+        <div class="auth-sub">Sign In</div>
         <form id="auth-login-form" novalidate>
           <label for="auth-email">Email</label>
           <input type="email" id="auth-email" autocomplete="username" required>
@@ -111,11 +122,14 @@
           <div class="auth-error" id="auth-error"></div>
           <button type="submit" id="auth-submit-btn">Sign in</button>
         </form>
+        <button type="button" class="auth-link" id="auth-forgot-btn">Forgot password?</button>
+        <div class="auth-note" id="auth-note" role="status"></div>
       </div>
     `;
     document.body.appendChild(modal);
 
     modal.querySelector('#auth-login-form').addEventListener('submit', window.FerociaBoton ? window.FerociaBoton.formulario(handleLogin) : handleLogin);
+    modal.querySelector('#auth-forgot-btn').addEventListener('click', handleForgot);
     return modal;
   }
 
@@ -181,6 +195,7 @@
     hideBootOverlay();
     hideLoginModal();
     hideCheckFailedScreen();
+    hideCoachScreen();
     ensureUnauthorizedScreen().hidden = false;
   }
 
@@ -235,6 +250,7 @@
     hideBootOverlay();
     hideLoginModal();
     hideUnauthorizedScreen();
+    hideCoachScreen();
     ensureCheckFailedScreen(onRetry).hidden = false;
   }
 
@@ -285,6 +301,175 @@
       btn.disabled = false;
       btn.textContent = 'Sign in';
     }
+  }
+
+  /* 160: "Forgot password?". Manda el enlace para elegir otra contraseña.
+     La respuesta es siempre la misma, exista o no la cuenta (no se revela
+     qué correos tienen acceso). El enlace vuelve a esta misma página. */
+  async function handleForgot() {
+    const emailEl = document.getElementById('auth-email');
+    const errEl = document.getElementById('auth-error');
+    const note = document.getElementById('auth-note');
+    const btn = document.getElementById('auth-forgot-btn');
+    const email = (emailEl.value || '').trim();
+    errEl.style.display = 'none';
+    note.style.display = 'none';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errEl.textContent = 'Type your email above first, then press "Forgot password?".';
+      errEl.style.display = 'block';
+      emailEl.focus();
+      return;
+    }
+    const C = window.FerociaCaptcha;
+    const caja = document.getElementById('auth-captcha');
+    btn.disabled = true;
+    try {
+      const captchaToken = C && caja ? await C.token(caja) : null;
+      const opciones = { redirectTo: window.location.origin + window.location.pathname };
+      if (captchaToken) opciones.captchaToken = captchaToken;
+      const { error } = await sb.auth.resetPasswordForEmail(email, opciones);
+      if (error && /captcha/i.test(error.message || '')) throw error;
+      if (error) console.warn('[Ferocia auth] reset:', error.message);
+      note.textContent = 'If this email has access, we just sent it a link to choose a new password. Check your inbox (and spam).';
+      note.style.display = 'block';
+    } catch (err) {
+      errEl.textContent = 'We could not check that you are a person. If you use an ad blocker, pause it for this page, then try again.';
+      errEl.style.display = 'block';
+    } finally {
+      if (C && caja) C.usado(caja);
+      btn.disabled = false;
+    }
+  }
+
+  // ─── 160: PANTALLAS DEL COACH Y DE "ELEGIR CONTRASEÑA" ─────
+  /* Estilos en admin-coach.css (clases auth-scr-*). Una sola capa que
+     cambia de contenido: cuenta en pausa, o elegir contraseña después
+     de una invitación o de "Forgot password?". */
+  function capaCoach() {
+    let el = document.getElementById('auth-coach-screen');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'auth-coach-screen';
+    el.className = 'auth-scr';
+    el.hidden = true;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function hideCoachScreen() {
+    const el = document.getElementById('auth-coach-screen');
+    if (el) el.hidden = true;
+  }
+
+  function showPausedScreen() {
+    hideBootOverlay();
+    hideLoginModal();
+    hideUnauthorizedScreen();
+    hideCheckFailedScreen();
+    const el = capaCoach();
+    el.innerHTML = `
+      <div class="auth-scr-card">
+        <h2 class="auth-scr-title">Ferocia Sports Center</h2>
+        <div class="auth-scr-sub">Coach Portal</div>
+        <p class="auth-scr-text">Your FEROCIA coach account is paused. Please contact FEROCIA to reactivate it.</p>
+        <button type="button" class="auth-scr-btn" id="auth-paused-signout">Sign Out</button>
+      </div>`;
+    el.querySelector('#auth-paused-signout').addEventListener('click', signOut);
+    el.hidden = false;
+  }
+
+  /* 160: mientras no se elija la contraseña, recargar la página vuelve a
+     pedirla (la sesión del enlace ya quedó guardada). */
+  const CLAVE_PENDIENTE = 'ferocia-clave-pendiente';
+  const marcaClave = {
+    leer() { try { return window.sessionStorage.getItem(CLAVE_PENDIENTE); } catch (_) { return null; } },
+    poner(t) { try { window.sessionStorage.setItem(CLAVE_PENDIENTE, t); } catch (_) { /* sin almacenamiento */ } },
+    quitar() { try { window.sessionStorage.removeItem(CLAVE_PENDIENTE); } catch (_) { /* sin almacenamiento */ } },
+  };
+  const escTexto = (t) => String(t == null ? '' : t).replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Pide la contraseña nueva. Resuelve cuando quedó guardada. Enseña la
+     cuenta del enlace: si alguien mandara su propio enlace, se ve que no
+     es la cuenta de uno. */
+  function pedirContrasena(tipo, email) {
+    hideBootOverlay();
+    hideLoginModal();
+    const el = capaCoach();
+    const titulo = tipo === 'invite' ? 'Welcome! Choose your password' : 'Choose a new password';
+    el.innerHTML = `
+      <div class="auth-scr-card">
+        <h2 class="auth-scr-title">Ferocia Sports Center</h2>
+        <div class="auth-scr-sub">${titulo}</div>
+        <p class="auth-scr-text auth-scr-cuenta">Account: <strong>${escTexto(email || 'unknown')}</strong></p>
+        <form id="auth-newpass-form" novalidate>
+          <label class="auth-scr-label" for="auth-newpass">New password</label>
+          <input class="auth-scr-input" type="password" id="auth-newpass" autocomplete="new-password" minlength="8" required>
+          <label class="auth-scr-label" for="auth-newpass2">Repeat it</label>
+          <input class="auth-scr-input" type="password" id="auth-newpass2" autocomplete="new-password" minlength="8" required>
+          <p class="auth-scr-hint">At least 8 characters.</p>
+          <div class="auth-scr-error" id="auth-newpass-error" hidden></div>
+          <button type="submit" class="auth-scr-btn" id="auth-newpass-btn">Save password</button>
+        </form>
+        <button type="button" class="auth-scr-link" id="auth-newpass-salir">Not your account? Sign out</button>
+      </div>`;
+    el.hidden = false;
+    el.querySelector('#auth-newpass-salir').addEventListener('click', () => { marcaClave.quitar(); signOut(); });
+    return new Promise((resolve) => {
+      const form = el.querySelector('#auth-newpass-form');
+      const err = el.querySelector('#auth-newpass-error');
+      const btn = el.querySelector('#auth-newpass-btn');
+      el.querySelector('#auth-newpass').focus();
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const a = el.querySelector('#auth-newpass').value;
+        const b = el.querySelector('#auth-newpass2').value;
+        err.hidden = true;
+        if (a.length < 8) { err.textContent = 'Use at least 8 characters.'; err.hidden = false; return; }
+        if (a !== b) { err.textContent = 'The two passwords do not match.'; err.hidden = false; return; }
+        btn.disabled = true;
+        btn.textContent = 'Saving…';
+        const { error } = await sb.auth.updateUser({ password: a });
+        btn.disabled = false;
+        btn.textContent = 'Save password';
+        if (error) {
+          err.textContent = /weak|short|characters/i.test(error.message || '')
+            ? 'That password is too easy to guess. Please choose a stronger one.'
+            : 'We could not save your password. Please try again.';
+          err.hidden = false;
+          return;
+        }
+        marcaClave.quitar();
+        hideCoachScreen();
+        resolve();
+      });
+    });
+  }
+
+  /* El enlace del correo (invitación o "Forgot password?") vuelve con
+     la sesión en el "#" de la dirección. Se lee una vez, se borra de la
+     barra de direcciones y se devuelve qué hacer. */
+  function leerEnlace() {
+    const h = (window.location.hash || '').replace(/^#/, '');
+    if (!h || !/(access_token|error)=/.test(h)) return null;
+    const q = new URLSearchParams(h);
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (q.get('error') || q.get('error_code')) {
+      return { error: q.get('error_code') === 'otp_expired'
+        ? 'This link has expired or was already used. Ask FEROCIA for a new invite, or use "Forgot password?".'
+        : 'This link is not valid anymore. Use "Forgot password?" to get a new one.' };
+    }
+    const tipo = q.get('type');
+    const access_token = q.get('access_token');
+    const refresh_token = q.get('refresh_token');
+    if (!access_token || !refresh_token || !['invite', 'recovery'].includes(tipo)) return null;
+    return { tipo, access_token, refresh_token };
+  }
+
+  function avisoEnLogin(texto) {
+    showLoginModal();
+    const errEl = document.getElementById('auth-error');
+    if (errEl) { errEl.textContent = texto; errEl.style.display = 'block'; }
   }
 
   // ─── SESSION HELPERS ───────────────────────────────────────
@@ -359,6 +544,30 @@
     }
   }
 
+  /* 160: ¿quién entra? Primero la administradora (igual que siempre);
+     si no, un coach (coach_yo, SQL 155). Nunca da acceso por defecto:
+     cualquier error es "no se pudo comprobar". */
+  const estado = { rol: null, coach: null };
+  async function checkRol(session) {
+    const a = await checkIsActiveAdmin(session);
+    if (a.isAdmin) return { rol: 'admin' };
+    if (a.checkFailed) return { checkFailed: true };
+    try {
+      const { data, error } = await sb.rpc('coach_acceso');
+      if (error) {
+        console.error('[Ferocia auth] coach check error:', error);
+        return { checkFailed: true };
+      }
+      if (data && data.coach_id && ['active', 'read_only', 'paused'].includes(data.status)) {
+        return { rol: 'coach', coach: data };
+      }
+      return { rol: null };
+    } catch (err) {
+      console.error('[Ferocia auth] coach check threw:', err);
+      return { checkFailed: true };
+    }
+  }
+
   // High-level helper used by app.js / tournament.js.
   // Calls onAuthed() only once a session AND active-admin status are
   // both confirmed. A valid session with no active admin record shows
@@ -368,20 +577,66 @@
   // service error) shows a separate retry-able screen instead, since
   // that's not a confirmed rejection.
   async function requireAuth(onAuthed) {
-    const runCheck = async (session) => {
-      const { isAdmin, checkFailed } = await checkIsActiveAdmin(session);
-      if (isAdmin) { hideBootOverlay(); return onAuthed(session); }
-      if (checkFailed) {
-        showCheckFailedScreen(() => runCheck(session));
-      } else {
-        showUnauthorizedScreen();
+    /* 160: lo que decide qué ve cada uno. onAuthed(session, { rol, coach }). */
+    const decidir = (session, r, retry) => {
+      if (r.rol === 'admin') {
+        estado.rol = 'admin';
+        hideBootOverlay();
+        return onAuthed(session, { rol: 'admin' });
       }
+      if (r.rol === 'coach' && r.coach.status === 'paused') { showPausedScreen(); return false; }
+      if (r.rol === 'coach') {
+        estado.rol = 'coach';
+        estado.coach = r.coach;
+        hideBootOverlay();
+        return onAuthed(session, { rol: 'coach', coach: r.coach });
+      }
+      if (r.checkFailed) showCheckFailedScreen(retry);
+      else showUnauthorizedScreen();
+      return false;
+    };
+    const runCheck = async (session) => {
+      const r = await checkRol(session);
+      const ok = decidir(session, r, () => runCheck(session));
+      return ok !== false;
     };
 
-    const session = await waitForAuth();
+    /* 160: vuelta desde el enlace de un correo (invitación del coach o
+       "Forgot password?"): se entra con esa sesión, se elige la
+       contraseña y sólo entonces se sigue. */
+    let pidiendoClave = false;
+    const enlace = leerEnlace();
+    if (enlace && enlace.error) {
+      avisoEnLogin(enlace.error);
+    } else if (enlace) {
+      pidiendoClave = true;
+      const { data: nueva, error } = await sb.auth.setSession({
+        access_token: enlace.access_token, refresh_token: enlace.refresh_token });
+      if (error) {
+        pidiendoClave = false;
+        avisoEnLogin('This link is not valid anymore. Use "Forgot password?" to get a new one.');
+      } else {
+        marcaClave.poner(enlace.tipo);
+        await pedirContrasena(enlace.tipo, nueva && nueva.user ? nueva.user.email : '');
+        pidiendoClave = false;
+      }
+    } else if (marcaClave.leer()) {
+      // Se recargó la página antes de guardar la contraseña: se vuelve a pedir.
+      const s0 = await waitForAuth();
+      if (s0) {
+        pidiendoClave = true;
+        await pedirContrasena(marcaClave.leer(), s0.user ? s0.user.email : '');
+        pidiendoClave = false;
+      } else {
+        marcaClave.quitar();
+      }
+    }
+
+    const session = enlace && enlace.error ? null : await waitForAuth();
+    let booted = false;
     if (session) {
-      await runCheck(session);
-    } else {
+      booted = await runCheck(session);
+    } else if (!(enlace && enlace.error)) {
       showLoginModal();
     }
 
@@ -393,27 +648,20 @@
     //
     // TOKEN_REFRESHED is still checked, though — separately, and only for
     // authorization, not to re-boot the app. This is what catches an admin
-    // being deactivated while their tab stays open for a long session.
-    let booted = !!session; // already booted if we had a session above
+    // (or, since 160, a coach) losing access while their tab stays open.
     onAuthStateChange(async (newSession, event) => {
-      if (event === 'SIGNED_IN' && newSession && !booted) {
-        const { isAdmin, checkFailed } = await checkIsActiveAdmin(newSession);
-        if (isAdmin) {
-          booted = true;
-          hideBootOverlay();
-          hideLoginModal();
-          onAuthed(newSession);
-        } else if (checkFailed) {
-          showCheckFailedScreen(() => requireAuth(onAuthed));
-        } else {
-          showUnauthorizedScreen();
-        }
+      if (event === 'SIGNED_IN' && newSession && !booted && !pidiendoClave) {
+        hideLoginModal();
+        booted = await runCheck(newSession);
       } else if (event === 'TOKEN_REFRESHED' && newSession && booted) {
-        const { isAdmin, checkFailed } = await checkIsActiveAdmin(newSession);
-        if (!isAdmin && !checkFailed) {
+        const r = await checkRol(newSession);
+        if (r.checkFailed) return;
+        if (r.rol !== estado.rol || (r.rol === 'coach' && r.coach.status === 'paused')) {
           // Access was revoked while this tab was open. Fail closed —
           // sign out rather than let a stale "authorized" state persist.
           await signOut();
+        } else if (r.rol === 'coach' && estado.coach && r.coach.status !== estado.coach.status) {
+          window.location.reload();   // active <-> read_only: se vuelve a montar
         }
       } else if (event === 'SIGNED_OUT') {
         window.location.reload();
@@ -434,5 +682,10 @@
     checkIsActiveAdmin,
     hideUnauthorizedScreen,
     hideCheckFailedScreen,
+    /* 160 */
+    rol: () => estado.rol,
+    coach: () => (estado.coach ? { ...estado.coach } : null),
+    esCoach: () => estado.rol === 'coach',
+    soloLectura: () => estado.rol === 'coach' && !!estado.coach && estado.coach.status === 'read_only',
   };
 })();

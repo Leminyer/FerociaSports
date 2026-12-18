@@ -354,7 +354,7 @@ function tAvoidSameGroupClashes(pairings) {
 // ─── MAIN ENTRY POINT ───────────────────────────────────────
 async function loadTournamentModule(skipList = false) {
   if (!tAllPlayers.length) {
-    tAllPlayers = await tApi('players?select=*&order=first_name');
+    tAllPlayers = await (window.CoachMode ? window.CoachMode.jugadores('first_name') : tApi('players?select=*&order=first_name'));   // 160: el coach, sólo los suyos
   }
   if (!skipList) renderTournamentList();
 }
@@ -1926,7 +1926,7 @@ function renderTournamentDetail(t, categories) {
     <div class="td-action-bar">
       <span class="td-start-hint" id="td-start-hint" style="display:none;font-size:10px;font-weight:700;color:#b0bbd6;padding:0 6px;"></span>
       ${startBtnHTML}
-      <button type="button" data-action="hubNotifyTournament" data-id="${t.id}" class="btn btn-teal btn-sm">Notify Players</button>
+      <button type="button" data-action="hubNotifyTournament" data-id="${t.id}" class="btn btn-teal btn-sm solo-admin">Notify Players</button>
       <button onclick="printTournamentRoster(this)"
         data-tid="${t.id}" data-tname="${tEsc(t.name)}" data-tdate="${tEsc(t.date || '')}"
         data-catids="${categories.map(c => c.id).join(',')}"
@@ -1936,13 +1936,13 @@ function renderTournamentDetail(t, categories) {
       </button>
       ${/* §126: resultados para DUPR (admin-dupr-export.js); sólo con el torneo Completed. */''}
       <button type="button" data-action="duprResults" data-id="${t.id}" data-busy="Preparing…"
-        class="td-dupr-btn${t.status === 'completed' ? '' : ' is-off'}"
+        class="td-dupr-btn solo-admin${t.status === 'completed' ? '' : ' is-off'}"
         aria-disabled="${t.status === 'completed' ? 'false' : 'true'}"
         title="${t.status === 'completed' ? 'Download the results file for DUPR' : 'Available when the tournament is completed'}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         DUPR results
       </button>
-      <button onclick="openIncidentReportForTournament(${t.id}, '${tEsc(t.name).replace(/'/g, "\\'")}', '${t.date || ''}')"
+      <button class="solo-admin" onclick="openIncidentReportForTournament(${t.id}, '${tEsc(t.name).replace(/'/g, "\\'")}', '${t.date || ''}')"
         style="height:34px;padding:0 14px;border:0.5px solid rgba(242,96,36,0.3);border-radius:8px;background:white;display:flex;align-items:center;gap:6px;cursor:pointer;color:#F26024;white-space:nowrap;font-family:'Inter',sans-serif;font-size:11px;font-weight:700;" title="Incident Report">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         Incident Report
@@ -1951,7 +1951,7 @@ function renderTournamentDetail(t, categories) {
     </div>
 
     <div style="padding:12px 28px 0;">
-      <div style="background:white;border:0.5px solid #e0e7f5;border-radius:12px;padding:14px 16px;box-shadow:0 1px 4px rgba(23,76,204,0.06);" id="td-incidents-box">
+      <div class="solo-admin" style="background:white;border:0.5px solid #e0e7f5;border-radius:12px;padding:14px 16px;box-shadow:0 1px 4px rgba(23,76,204,0.06);" id="td-incidents-box">
         <div id="td-incidents-list" style="font-size:11px;font-weight:600;color:#6b7a99;">Loading incident reports...</div>
       </div>
     </div>
@@ -1971,9 +1971,11 @@ function renderTournamentDetail(t, categories) {
   `;
 
   if (tCurrentCategoryId) loadCategory(tCurrentCategoryId, t);
-  loadTournamentIncidents(t.id);
+  /* 160: incidentes y fotos son sólo de la administradora (el coach no los pide). */
+  const _esCoach = window.CoachMode && window.CoachMode.esCoach();
+  if (!_esCoach) loadTournamentIncidents(t.id);
   /* §123 (SQL 143): las fotos del torneo (admin-event-photos.js). */
-  if (window.EventPhotos) window.EventPhotos.montar('tournament', t.id, 'ep-tournament');
+  if (window.EventPhotos && !_esCoach) window.EventPhotos.montar('tournament', t.id, 'ep-tournament');
 }
 async function switchCategory(catId, tId) {
   tCurrentCategoryId = catId;

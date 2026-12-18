@@ -174,7 +174,8 @@
     const idList = ladderIds.join(',');
     try {
       const [matches, lp] = await Promise.all([
-        api(`matches?ladder_id=in.(${idList})&select=id,ladder_id,player_id,score_for,session_date,points_earned,court_group,game_number,players(first_name,last_name)&order=session_date.desc`).catch(() => []),
+        api(`matches?ladder_id=in.(${idList})&select=id,ladder_id,player_id,score_for,session_date,points_earned,court_group,game_number,players(first_name,last_name)&order=session_date.desc`)
+          .then((window.CoachMode ? window.CoachMode.conJugadores.bind(window.CoachMode) : (x) => x)).catch(() => []),   // 160: nombres para el coach
         api(`ladder_players?ladder_id=in.(${idList})&select=ladder_id,player_id`).catch(() => []),
       ]);
       window.dedupeMatches(matches).forEach(m => {
@@ -440,7 +441,7 @@
 
   const refreshLadderPlayersModal = async () => {
     const [allP, enrolled] = await Promise.all([
-      api('players?select=*&order=first_name'),
+      (window.CoachMode ? window.CoachMode.jugadores('first_name') : api('players?select=*&order=first_name')),   // 160: el coach, sólo los suyos
       api(`ladder_players?select=ladder_id,player_id,status&ladder_id=eq.${AdminState.modalLadderId}`),
     ]);
     AdminState.allPlayers = allP;
@@ -456,7 +457,8 @@
     // incident/suspension) — one call for the whole list, not one per
     // row, so we can show a warning icon proactively next to the name.
     let flaggedIds = new Set();
-    try {
+    // 160: las notas internas son sólo de la administradora (el coach no las pide).
+    if (!(window.CoachMode && window.CoachMode.esCoach())) try {
       const { data } = await supabase.rpc('get_players_note_alerts', { p_player_ids: listedPlayers.map((p) => p.id) });
       flaggedIds = new Set((data || []).filter((r) => r.has_any_flag).map((r) => r.player_id));
     } catch (e) { console.warn('[note alerts] bulk fetch failed:', e.message); }
@@ -549,7 +551,7 @@
       // Warn if this player has negative internal notes (warning/incident/
       // suspension) — uses the same lightweight RPC built for exactly
       // this purpose when we did the Admin tab's Internal Notes work.
-      try {
+      if (!(window.CoachMode && window.CoachMode.esCoach())) try {   // 160: sólo la administradora
         const { data } = await supabase.rpc('get_player_note_alerts', { p_player_id: pid });
         const alert = data?.[0];
         if (alert?.has_any_flag) {

@@ -1,0 +1,9 @@
+/* FEROCIA — "Hosted by Coach X" en las páginas públicas (anfitrion.js). */
+.anfitrion {
+  text-align: center; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700;
+  letter-spacing: .3px; color: #174CCC; background: rgba(23,76,204,.08);
+  padding: 8px 16px;
+}
+.anfitrion[hidden] { display: none; }
+.tv-anfitrion { margin-left: 14px; opacity: .85; font-weight: 700; }
+.tv-anfitrion[hidden] { display: none; }

@@ -321,5 +321,5 @@
     setInterval(() => { if (document.visibilityState === 'visible') contar(); }, CADA);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') contar(); });
   };
-  if (window.app && window.app.authReady) window.app.authReady.then(empezar);
+  if (window.app && window.app.authReady) (window.app.adminReady || window.app.authReady).then(empezar);
 })();

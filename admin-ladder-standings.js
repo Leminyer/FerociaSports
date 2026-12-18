@@ -27,7 +27,7 @@
       return;
     }
     try {
-      if (!AdminState.allPlayers.length) AdminState.allPlayers = await api('players?select=*&order=id');
+      if (!AdminState.allPlayers.length) AdminState.allPlayers = await (window.CoachMode ? window.CoachMode.jugadores('id') : api('players?select=*&order=id'));   // 160: el coach, sólo los suyos
 
       // ── Shared RPCs — same source of truth the public players.html uses ──
       const { data: standingsRows, error: stErr } =

@@ -1,0 +1,235 @@
+/* ============================================================
+   FEROCIA — Pantalla "Coaches" (paquete 160, sólo la administradora)
+
+     · Lista de coaches (admin_coaches, SQL 155).
+     · Crear / editar: nombre, nombre público ("Coach X"), contacto,
+       sede, estado (active / read_only / paused), precio, notas
+       (admin_coach_guardar).
+     · Invite: la función coach-invite manda la invitación (o vincula
+       una cuenta que ya existe) — el coach elige su contraseña.
+     · Asignar una escalera o un torneo a un coach, o devolverlo a
+       FEROCIA (admin_coach_asignar).
+
+   Estilos: admin-coach.css (cch-*). Depende de: app.js (window.app,
+   CLICK_HANDLERS, AdminPageLoaders), db.js (window.supabase, api).
+   ============================================================ */
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => (window.app && window.app.esc ? window.app.esc(s) : String(s == null ? '' : s));
+  const toast = (m, err) => (window.app && window.app.toast ? window.app.toast(m, err) : null);
+  const api = (...a) => (window.app && window.app.api ? window.app.api(...a) : window.api(...a));
+
+  async function rpc(nombre, args) {
+    const { data, error } = await window.supabase.rpc(nombre, args || {});
+    if (error) throw error;
+    return data;
+  }
+
+  const ESTADOS = { active: 'Active', read_only: 'Read-only', paused: 'Paused' };
+  const ERRORES = {
+    invalid_data: 'Please check the form: full name is required.',
+    invalid_price: 'Please check the monthly price.',
+    not_found: 'This coach no longer exists. Reload the page.',
+    coach_not_found: 'This coach no longer exists. Reload the page.',
+    invalid_email: 'Please check the email address.',
+    already_linked: 'This coach already has a login.',
+    is_admin: 'That email belongs to a FEROCIA administrator account. Use a different email for the coach.',
+    account_in_use: 'That email is already the login of another coach.',
+    no_account: 'We could not create the account for that email. Please try again.',
+    invite_failed: 'Supabase could not send the invitation. Check the email and try again in a few minutes.',
+    link_failed: 'The account could not be linked to the coach. Please try again.',
+    not_authorized: 'Your session is not an active administrator.',
+    mixed_divisions: 'This tournament has data from more than one division. Ask for help before giving it to a coach.',
+  };
+  const textoError = (r) => ERRORES[r && r.error] || 'Something went wrong. Please try again.';
+
+  let coaches = [];
+
+  async function cargar() {
+    const caja = $('cch-lista');
+    if (caja) caja.innerHTML = '<div class="coach-vacio">Loading…</div>';
+    try {
+      coaches = (await rpc('admin_coaches')) || [];
+    } catch (e) {
+      if (caja) caja.innerHTML = '<div class="coach-vacio">Could not load the coaches. Did you run SQL 155?</div>';
+      return;
+    }
+    pintar();
+    cargarAsignar();
+  }
+
+  function pintar() {
+    const caja = $('cch-lista');
+    if (!caja) return;
+    if (!coaches.length) {
+      caja.innerHTML = '<div class="coach-vacio">No coaches yet. Press "+ New coach" to add the first one.</div>';
+      return;
+    }
+    caja.innerHTML = coaches.map((c) => `
+      <div class="cch-fila">
+        <div class="cch-quien">
+          <div class="coach-fila-nombre">${esc(c.full_name)} <span class="cch-publico">${esc(c.public_name || '')}</span></div>
+          <div class="coach-fila-dato">${c.login_email ? 'Login: ' + esc(c.login_email) : 'No login yet'}${c.default_location ? ' · ' + esc(c.default_location) : ''}</div>
+        </div>
+        <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players</div>
+        <span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>
+        <div class="cch-botones">
+          ${c.login_email ? '' : `<button type="button" class="btn btn-teal btn-sm" data-action="cchInvitar" data-id="${c.id}">Invite</button>`}
+          <button type="button" class="btn btn-outline btn-sm" data-action="cchEditar" data-id="${c.id}">Edit</button>
+        </div>
+      </div>`).join('');
+  }
+
+  /* ─── Crear / editar ─────────────────────────────────────── */
+  function abrir(c) {
+    $('cch-titulo').textContent = c ? `Edit ${c.full_name}` : 'New coach';
+    $('cch-id').value = c ? String(c.id) : '';
+    $('cch-nombre').value = c ? (c.full_name || '') : '';
+    $('cch-publico').value = c ? (c.public_name || '') : '';
+    $('cch-email').value = c ? (c.email || '') : '';
+    $('cch-tel').value = c ? (c.phone || '') : '';
+    $('cch-sede').value = c ? (c.default_location || '') : '';
+    $('cch-estado').value = c ? (c.status || 'active') : 'active';
+    $('cch-precio').value = c && c.monthly_price != null ? String(c.monthly_price) : '';
+    $('cch-notas').value = c ? (c.notes || '') : '';
+    $('cch-error').hidden = true;
+    $('cch-modal').classList.add('open');
+    $('cch-nombre').focus();
+  }
+
+  async function guardar(ev) {
+    ev.preventDefault();
+    const id = $('cch-id').value;
+    const nombre = $('cch-nombre').value.trim();
+    const datos = {
+      full_name: nombre,
+      public_name: $('cch-publico').value.trim() || nombre,
+      email: $('cch-email').value.trim(),
+      phone: $('cch-tel').value.trim(),
+      default_location: $('cch-sede').value.trim(),
+      status: $('cch-estado').value,
+      monthly_price: $('cch-precio').value.trim(),
+      notes: $('cch-notas').value.trim(),
+    };
+    if (!nombre) { mostrarError('cch-error', ERRORES.invalid_data); return; }
+    try {
+      const r = await rpc('admin_coach_guardar', { p_id: id ? Number(id) : null, p: datos });
+      if (!r || !r.ok) { mostrarError('cch-error', textoError(r)); return; }
+      $('cch-modal').classList.remove('open');
+      toast(id ? 'Coach updated' : 'Coach added');
+      cargar();
+    } catch (e) {
+      mostrarError('cch-error', 'Could not save. Please try again.');
+    }
+  }
+
+  function mostrarError(id, texto) {
+    const e = $(id);
+    e.textContent = texto;
+    e.classList.remove('coach-msg-ok');
+    e.hidden = false;
+  }
+
+  /* ─── Invitar ────────────────────────────────────────────── */
+  function abrirInvitar(c) {
+    $('cch-inv-id').value = String(c.id);
+    $('cch-inv-nombre').textContent = c.full_name;
+    $('cch-inv-email').value = c.email || '';
+    $('cch-inv-msg').hidden = true;
+    $('cch-inv-btn').disabled = false;
+    $('cch-inv-modal').classList.add('open');
+    $('cch-inv-email').focus();
+  }
+
+  async function invitar(ev) {
+    ev.preventDefault();
+    const msg = $('cch-inv-msg');
+    const btn = $('cch-inv-btn');
+    const email = $('cch-inv-email').value.trim();
+    msg.hidden = true;
+    btn.disabled = true;
+    try {
+      const { data: s } = await window.supabase.auth.getSession();
+      const token = s && s.session ? s.session.access_token : '';
+      const cfg = window.FEROCIA_CONFIG || {};
+      const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/coach-invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ coach_id: Number($('cch-inv-id').value), email }),
+      });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok || !cuerpo.ok) {
+        mostrarError('cch-inv-msg', textoError(cuerpo));
+        btn.disabled = false;
+        return;
+      }
+      msg.textContent = cuerpo.status === 'invited'
+        ? 'Invitation sent. The coach will get an email to choose a password, then can sign in here.'
+        : 'This email already had a FEROCIA account, so it is now linked. The coach signs in here with the password they already use (or "Forgot password?").';
+      msg.classList.add('coach-msg-ok');
+      msg.hidden = false;
+      cargar();
+    } catch (e) {
+      mostrarError('cch-inv-msg', 'Could not reach the server. Please try again.');
+      btn.disabled = false;
+    }
+  }
+
+  /* ─── Asignar escalera o torneo ──────────────────────────── */
+  async function cargarAsignar() {
+    const tipo = $('cch-as-tipo');
+    const evento = $('cch-as-evento');
+    const quien = $('cch-as-coach');
+    if (!tipo || !evento || !quien) return;
+    quien.innerHTML = '<option value="">FEROCIA (no coach)</option>' +
+      coaches.map((c) => `<option value="${c.id}">${esc(c.full_name)}</option>`).join('');
+    const tabla = tipo.value === 'tournament' ? 'tournaments' : 'ladders';
+    try {
+      const filas = await api(`${tabla}?select=id,name,coach_id,status&order=id.desc`);
+      evento.innerHTML = filas.map((f) => {
+        const duenio = coaches.find((c) => c.id === f.coach_id);
+        return `<option value="${f.id}">${esc(f.name)} — ${duenio ? esc(duenio.full_name) : 'FEROCIA'}</option>`;
+      }).join('');
+    } catch (e) {
+      evento.innerHTML = '<option value="">Could not load</option>';
+    }
+  }
+
+  async function asignar() {
+    const tipo = $('cch-as-tipo').value;
+    const id = Number($('cch-as-evento').value);
+    const coachId = $('cch-as-coach').value ? Number($('cch-as-coach').value) : null;
+    const msg = $('cch-as-msg');
+    msg.hidden = true;
+    if (!id) return;
+    try {
+      const r = await rpc('admin_coach_asignar', { p_kind: tipo, p_id: id, p_coach_id: coachId });
+      if (!r || !r.ok) { mostrarError('cch-as-msg', textoError(r)); return; }
+      msg.textContent = 'Saved.';
+      msg.classList.add('coach-msg-ok');
+      msg.hidden = false;
+      cargar();
+    } catch (e) {
+      mostrarError('cch-as-msg', 'Could not save. Please try again.');
+    }
+  }
+
+  Object.assign(window.CLICK_HANDLERS, {
+    cchNuevo: () => abrir(null),
+    cchEditar: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) abrir(c); },
+    cchInvitar: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) abrirInvitar(c); },
+    cchCerrar: () => $('cch-modal').classList.remove('open'),
+    cchCerrarInv: () => $('cch-inv-modal').classList.remove('open'),
+    cchAsignar: asignar,
+  });
+
+  window.AdminPageLoaders.coaches = cargar;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    $('cch-form') && $('cch-form').addEventListener('submit', guardar);
+    $('cch-inv-form') && $('cch-inv-form').addEventListener('submit', invitar);
+    $('cch-as-tipo') && $('cch-as-tipo').addEventListener('change', cargarAsignar);
+  });
+})();

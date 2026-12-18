@@ -1,0 +1,184 @@
+/* ============================================================
+   FEROCIA — Coaches (paquete 160)
+   1. Pantallas de auth.js: cuenta en pausa y "elegir contraseña"
+      (auth-scr-*).
+   2. Panel del coach: modo coach, aviso de sólo lectura, inicio,
+      jugadores y pedidos (coach-*).
+   3. Pantalla "Coaches" de la administradora (cch-*).
+   ============================================================ */
+
+/* ── 1. auth.js ─────────────────────────────────────────────── */
+.auth-scr {
+  position: fixed; inset: 0; z-index: 10000;
+  background: var(--blue, #174CCC);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; font-family: 'Montserrat', sans-serif;
+}
+.auth-scr[hidden] { display: none !important; }
+.auth-scr-card {
+  background: #fff; border-radius: 16px; padding: 36px 32px;
+  width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.auth-scr-title { font-size: 18px; font-weight: 800; color: #0d1f4a; margin: 0 0 4px; text-align: center; }
+.auth-scr-sub {
+  font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;
+  color: #6b7a99; margin-bottom: 20px; text-align: center;
+}
+.auth-scr-text { font-size: 13px; font-weight: 600; color: #0d1f4a; line-height: 1.5; margin: 0 0 20px; text-align: center; }
+.auth-scr-label {
+  display: block; font-size: 10px; font-weight: 800; letter-spacing: .8px;
+  text-transform: uppercase; color: #6b7a99; margin-bottom: 5px;
+}
+.auth-scr-input {
+  width: 100%; padding: 11px 14px; border: 1px solid #d6dff5; border-radius: 8px;
+  font-size: 14px; font-family: 'Montserrat', sans-serif; margin-bottom: 14px; box-sizing: border-box;
+}
+.auth-scr-input:focus { outline: none; border-color: #174CCC; box-shadow: 0 0 0 2px rgba(23,76,204,.15); }
+.auth-scr-hint { font-size: 11px; color: #6b7a99; margin: -6px 0 14px; }
+.auth-scr-error {
+  font-size: 12px; color: #F26024; font-weight: 700; margin-bottom: 12px;
+  text-align: center; padding: 10px; background: #fde8d8; border-radius: 6px;
+}
+.auth-scr-error[hidden] { display: none; }
+.auth-scr-btn {
+  width: 100%; padding: 12px; background: #174CCC; color: #fff; border: none; border-radius: 8px;
+  font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  cursor: pointer; font-family: 'Montserrat', sans-serif;
+}
+.auth-scr-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── 2. Panel del coach ─────────────────────────────────────── */
+/* Menú: lo que no es del coach no aparece (admin-coach.js marca). */
+.coach-oculto { display: none !important; }
+.modo-coach .sb-divider { display: none; }
+/* Botones de la administradora dentro de pantallas compartidas
+   (Notify Players, Incident Report…). */
+.modo-coach .solo-admin { display: none !important; }
+/* Sólo lectura: sin botones para cambiar cosas propias del coach. */
+.coach-solo-lectura .coach-escribe { display: none !important; }
+
+.coach-aviso {
+  background: #fff4e5; color: #8a4b00; border-bottom: 1px solid #f5d1a6;
+  padding: 10px 24px; font-size: 12px; font-weight: 700;
+}
+.coach-aviso[hidden] { display: none; }
+
+.coach-ident { font-size: 12px; font-weight: 700; color: #fff; }
+.coach-insignia {
+  font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  background: var(--accent, #C6F221); color: #0d1f4a; border-radius: 999px; padding: 3px 9px;
+}
+
+.coach-cabecera { margin-bottom: 20px; }
+.coach-cabecera-fila { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: space-between; }
+.coach-titulo { font-size: 22px; font-weight: 800; color: var(--text-primary, #111827); margin: 0 0 4px; }
+.coach-sub { font-size: 13px; color: var(--text-secondary, #6B7280); margin: 0; }
+.coach-total {
+  font-size: 12px; font-weight: 800; background: var(--primary-light, rgba(23,76,204,.1));
+  color: var(--primary, #174CCC); border-radius: 999px; padding: 2px 10px; vertical-align: middle;
+}
+.coach-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.coach-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.coach-tarjeta {
+  background: var(--card-bg, #fff); border: 1px solid var(--border-color, #E5E7EB);
+  border-radius: var(--radius-medium, 12px); padding: 18px; box-shadow: var(--shadow-small);
+}
+.coach-tarjeta-titulo {
+  font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-secondary, #6B7280); margin: 0 0 12px;
+}
+.coach-nota { font-size: 12px; color: var(--text-secondary, #6B7280); margin: 0 0 12px; line-height: 1.45; }
+.coach-mt { margin-top: 16px; }
+.coach-vacio { font-size: 13px; color: var(--text-light, #9CA3AF); padding: 10px 0; }
+
+.coach-lista { display: flex; flex-direction: column; gap: 6px; }
+.coach-fila {
+  display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 10px; align-items: center;
+  width: 100%; text-align: left; background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #E5E7EB); border-radius: var(--radius-small, 8px);
+  padding: 10px 14px; cursor: pointer; font: inherit; color: inherit;
+}
+.coach-fila:hover { border-color: var(--primary, #174CCC); }
+.coach-fila + .coach-fila { margin-top: 6px; }
+.coach-lista .coach-fila + .coach-fila { margin-top: 0; }
+.coach-fila-nombre { font-weight: 700; font-size: 13px; }
+.coach-fila-dato { font-size: 12px; color: var(--text-secondary, #6B7280); }
+.coach-estado {
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
+  border-radius: 999px; padding: 3px 9px; background: #EEF2F7; color: #6B7280;
+}
+.coach-estado-active { background: rgba(36,188,150,.15); color: #138a6c; }
+.coach-pedido {
+  display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600;
+  padding: 8px 0; border-bottom: 1px solid var(--divider-color, #ECECEC);
+}
+.coach-buscar {
+  width: 100%; max-width: 360px; padding: 9px 12px; margin-bottom: 14px;
+  border: 1px solid var(--border-color, #E5E7EB); border-radius: var(--radius-small, 8px); font: inherit;
+}
+
+.coach-modal { position: relative; }
+.coach-modal-chico { max-width: 420px; }
+.coach-cerrar {
+  position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 8px;
+  border: 1px solid var(--divider-color, #ECECEC); background: #fff; color: #e53935;
+  font-size: 14px; font-weight: 700; cursor: pointer; z-index: 1;
+}
+.coach-modal .modal-title { padding-right: 40px; }
+.coach-bloq { font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-light, #9CA3AF); }
+.coach-error {
+  font-size: 12px; font-weight: 700; color: #b3410e; background: #fde8d8;
+  border-radius: 6px; padding: 10px; margin: 6px 0 12px;
+}
+.coach-error[hidden] { display: none; }
+.coach-error.coach-msg-ok { color: #0f6b54; background: rgba(36,188,150,.15); }
+.coach-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
+.coach-pie .btn-primary { margin-left: auto; }
+.coach-peligro { color: #b3410e; border-color: #f5c4b3; }
+
+@media (max-width: 640px) {
+  .coach-fila { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* ── 3. Pantalla "Coaches" (administradora) ─────────────────── */
+.cch-fila {
+  display: grid; grid-template-columns: 1.5fr 1.2fr auto auto; gap: 12px; align-items: center;
+  background: var(--card-bg, #fff); border: 1px solid var(--border-color, #E5E7EB);
+  border-radius: var(--radius-small, 8px); padding: 12px 14px;
+}
+.cch-publico { font-weight: 600; font-size: 12px; color: var(--primary, #174CCC); margin-left: 6px; }
+.cch-botones { display: flex; gap: 6px; justify-content: flex-end; }
+.cch-asignar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cch-asignar select {
+  padding: 7px 10px; border: 1px solid var(--border-color, #E5E7EB);
+  border-radius: var(--radius-small, 8px); font: inherit; font-size: 12px; max-width: 100%;
+}
+.cch-notas { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+@media (max-width: 760px) {
+  .cch-fila { grid-template-columns: 1fr; }
+  .cch-botones { justify-content: flex-start; }
+}
+
+/* Sólo lectura en pantallas compartidas: sin "Record Session". La base
+   rechaza cualquier cambio igual; esto es para no ofrecerlo. */
+.coach-solo-lectura #sb-entry { display: none !important; }
+/* …ni los botones de cambiar de las pantallas compartidas que se pueden
+   señalar (escaleras y sesiones). Lo que quede, la base lo rechaza. */
+.coach-solo-lectura [data-action="deleteLadder"],
+.coach-solo-lectura [data-action="openEditLadder"],
+.coach-solo-lectura [data-action="toggleLadderStatus"],
+.coach-solo-lectura [data-action="deleteSession"],
+.coach-solo-lectura [data-action="editSession"],
+.coach-solo-lectura [data-action="editGame"],
+.coach-solo-lectura [data-action="markNoShow"],
+.coach-solo-lectura [data-action="cancelNoShow"],
+.coach-solo-lectura #create-ladder-form { display: none !important; }
+
+/* auth.js (160): cuenta del enlace y "Sign out" en "elegir contraseña". */
+.auth-scr-cuenta { margin-bottom: 14px; word-break: break-all; }
+.auth-scr-link {
+  display: block; margin: 14px auto 0; background: none; border: none; padding: 4px;
+  color: #174CCC; font-size: 12px; font-weight: 700; text-decoration: underline;
+  cursor: pointer; font-family: 'Montserrat', sans-serif;
+}

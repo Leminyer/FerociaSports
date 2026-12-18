@@ -27,18 +27,20 @@
 <link rel="stylesheet" href="admin-comms-hub.css?v=20261204a">
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
+<!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
+<link rel="stylesheet" href="admin-coach.css?v=20261217a">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
 <!-- SRI (§101): supabase-js fijo en 2.118.0; el navegador sólo lo ejecuta si es EXACTAMENTE ese archivo.
      Si se cambia la versión, hay que poner la huella nueva al mismo tiempo (o la página no arranca). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
-<script src="db.js?v=20261004c"></script>
+<script src="db.js?v=20261217a"></script>
 <!-- §117: un clic a la vez (antes que todo lo que tiene botones). -->
 <script src="ferocia-boton.js?v=20261110a"></script>
 <!-- Hito 5 del portal: el captcha de Cloudflare para entrar (lo usa auth.js). -->
 <script src="ferocia-captcha.js?v=20261017a"></script>
-<script src="auth.js?v=20261110a"></script>
+<script src="auth.js?v=20261217a"></script>
 <script src="assets.js?v=20261013a"></script>
 <!-- En esta página no se carga ningún servicio de correo, y es a
      propósito: las pantallas que mandan correo lo hacen a través de las
@@ -201,6 +203,11 @@
       <span class="sb-item-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
       <span class="sb-item-label">Share Links</span>
     </button>
+    <!-- 160: los coaches (admin-coaches.js). Sólo la administradora. -->
+    <button class="sb-item" id="sb-coaches" data-action="showPage" data-page="coaches">
+      <span class="sb-item-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/><path d="M12 11v4"/><path d="M10 13h4"/></svg></span>
+      <span class="sb-item-label">Coaches</span>
+    </button>
   </div>
 
   <!-- Sidebar footer: sign out -->
@@ -237,10 +244,81 @@
 <div class="main-content">
 
 <div id="ladder-banner" style="display:none;background:var(--blue-pale);border-bottom:0.5px solid var(--border);padding:10px 24px;font-size:12px;font-weight:700;color:var(--blue);"></div>
+<!-- 160: coach con acceso de sólo lectura (admin-coach.js). -->
+<div class="coach-aviso" id="coach-aviso-lectura" hidden>
+  Read-only access: you can see your ladders, tournaments and players, but you can't make changes. Contact FEROCIA if you think this is a mistake.
+</div>
 
 <main>
 
   <!-- HOME -->
+  <!-- 160: pantalla Coaches de la administradora (admin-coaches.js). -->
+  <div id="page-coaches" class="page">
+    <div class="coach-cabecera coach-cabecera-fila">
+      <div>
+        <h1 class="coach-titulo">Coaches</h1>
+        <p class="coach-sub">Partner coaches who run their own ladders and tournaments in FEROCIA. They only see their own events and players.</p>
+      </div>
+      <div class="coach-acciones"><button type="button" class="btn btn-primary btn-sm" data-action="cchNuevo">+ New coach</button></div>
+    </div>
+    <div class="coach-lista" id="cch-lista"></div>
+    <section class="coach-tarjeta coach-mt">
+      <h2 class="coach-tarjeta-titulo">Give a ladder or tournament to a coach</h2>
+      <p class="coach-nota">New ladders and tournaments a coach creates are theirs automatically. Use this to move an existing one, or to give it back to FEROCIA.</p>
+      <div class="cch-asignar">
+        <select id="cch-as-tipo" aria-label="Type"><option value="ladder">Ladder</option><option value="tournament">Tournament</option></select>
+        <select id="cch-as-evento" aria-label="Ladder or tournament"></select>
+        <select id="cch-as-coach" aria-label="Coach"></select>
+        <button type="button" class="btn btn-outline btn-sm" data-action="cchAsignar">Save</button>
+      </div>
+      <div class="coach-error" id="cch-as-msg" role="status" hidden></div>
+    </section>
+  </div>
+
+  <!-- 160: inicio del coach (admin-coach.js). -->
+  <div id="page-coach-home" class="page">
+    <div class="coach-cabecera">
+      <h1 class="coach-titulo" id="coach-home-hola">Welcome</h1>
+      <p class="coach-sub">Your ladders, tournaments and players at FEROCIA.</p>
+    </div>
+    <div class="coach-rejilla">
+      <section class="coach-tarjeta">
+        <h2 class="coach-tarjeta-titulo">My ladders</h2>
+        <div id="coach-home-escaleras"><div class="coach-vacio">Loading…</div></div>
+      </section>
+      <section class="coach-tarjeta">
+        <h2 class="coach-tarjeta-titulo">My tournaments</h2>
+        <div id="coach-home-torneos"><div class="coach-vacio">Loading…</div></div>
+      </section>
+      <section class="coach-tarjeta">
+        <h2 class="coach-tarjeta-titulo">Player requests waiting</h2>
+        <p class="coach-nota">Players you added with their code appear on your list after they accept in the Player Portal.</p>
+        <div id="coach-home-pedidos"><div class="coach-vacio">Loading…</div></div>
+        <button type="button" class="btn btn-outline btn-sm coach-mt" data-action="coachIrJugadores">Go to My players</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- 160: los jugadores del coach (admin-coach.js). -->
+  <div id="page-coach-players" class="page">
+    <div class="coach-cabecera coach-cabecera-fila">
+      <div>
+        <h1 class="coach-titulo">My players <span class="coach-total" id="coach-players-total">0</span></h1>
+        <p class="coach-sub">Players you created, added with their code, or who play in your events.</p>
+      </div>
+      <div class="coach-acciones coach-escribe">
+        <button type="button" class="btn btn-primary btn-sm" data-action="coachNuevoJugador">+ Add new player</button>
+        <button type="button" class="btn btn-outline btn-sm" data-action="coachAbrirCodigo">Add with player code</button>
+      </div>
+    </div>
+    <input type="search" class="coach-buscar" id="coach-players-buscar" placeholder="Search by name" aria-label="Search players">
+    <div class="coach-lista" id="coach-players-lista"></div>
+    <section class="coach-tarjeta coach-mt">
+      <h2 class="coach-tarjeta-titulo">Requests waiting for the player</h2>
+      <div id="coach-players-pedidos"></div>
+    </section>
+  </div>
+
   <div id="page-home" class="page active">
 
     <!-- Dashboard header -->
@@ -365,7 +443,7 @@
       <div class="section-header">
         <div class="dash-section-title">Season Standings</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn btn-teal btn-sm" data-action="hubNotifyLadder">Notify Players</button>
+          <button type="button" class="btn btn-teal btn-sm solo-admin" data-action="hubNotifyLadder">Notify Players</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="printStandings" style="display:flex;align-items:center;gap:6px;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Export Standings
@@ -2712,6 +2790,10 @@
   <button class="more-drawer-item" id="md-share" data-action="showPage" data-page="share">
     <span class="more-drawer-icon">🔗</span>Share Links
   </button>
+  <!-- 160: los coaches (sólo la administradora). -->
+  <button class="more-drawer-item" id="md-coaches" data-action="showPage" data-page="coaches">
+    <span class="more-drawer-icon">🧢</span>Coaches
+  </button>
   <button class="more-drawer-item" id="md-add-player" data-action="showPage" data-page="add-player">
     <span class="more-drawer-icon">➕</span>Add Player
   </button>
@@ -2786,6 +2868,111 @@
 </div>
 
 <!-- Edit player modal -->
+<!-- 160: crear / editar un coach (admin-coaches.js). -->
+<div class="modal-bg" id="cch-modal">
+  <div class="modal coach-modal">
+    <button type="button" class="coach-cerrar" data-action="cchCerrar" aria-label="Close">✕</button>
+    <div class="modal-title" id="cch-titulo">New coach</div>
+    <form id="cch-form" novalidate>
+      <input type="hidden" id="cch-id">
+      <div class="form-row">
+        <div class="form-group"><label for="cch-nombre">Full name *</label><input type="text" id="cch-nombre" maxlength="80" required></div>
+        <div class="form-group"><label for="cch-publico">Public name <span class="du-opcional">(shown as "Hosted by")</span></label><input type="text" id="cch-publico" maxlength="60" placeholder="Coach Alex"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="cch-email">Contact email</label><input type="email" id="cch-email" maxlength="120"></div>
+        <div class="form-group"><label for="cch-tel">Phone</label><input type="tel" id="cch-tel" maxlength="30"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="cch-sede">Venue <span class="du-opcional">(default for new events)</span></label><input type="text" id="cch-sede" maxlength="120"></div>
+        <div class="form-group"><label for="cch-estado">Status</label>
+          <select id="cch-estado"><option value="active">Active</option><option value="read_only">Read-only (can view, cannot change)</option><option value="paused">Paused (cannot sign in)</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="cch-precio">Monthly price (USD)</label><input type="number" id="cch-precio" min="0" step="0.01"></div>
+      </div>
+      <div class="form-group"><label for="cch-notas">Notes (only you see them)</label><textarea id="cch-notas" rows="3" maxlength="2000" class="cch-notas"></textarea></div>
+      <div class="coach-error" id="cch-error" role="alert" hidden></div>
+      <div class="coach-pie"><button type="submit" class="btn btn-primary">Save</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- 160: invitar a un coach (admin-coaches.js → función coach-invite). -->
+<div class="modal-bg" id="cch-inv-modal">
+  <div class="modal coach-modal coach-modal-chico">
+    <button type="button" class="coach-cerrar" data-action="cchCerrarInv" aria-label="Close">✕</button>
+    <div class="modal-title">Invite <span id="cch-inv-nombre"></span></div>
+    <p class="coach-nota">The coach gets an email from FEROCIA to choose a password, then signs in at this same page and only sees their own ladders, tournaments and players. We recommend an email different from the one they use as a player.</p>
+    <form id="cch-inv-form" novalidate>
+      <input type="hidden" id="cch-inv-id">
+      <div class="form-group"><label for="cch-inv-email">Login email</label><input type="email" id="cch-inv-email" maxlength="120" required></div>
+      <div class="coach-error" id="cch-inv-msg" role="status" hidden></div>
+      <div class="coach-pie"><button type="submit" class="btn btn-primary" id="cch-inv-btn">Send invite</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- 160: ficha básica del jugador para el coach (admin-coach.js). Sin pestañas:
+     sólo el formulario. Nivel y rating se ven pero no se cambian. -->
+<div class="modal-bg" id="coach-player-modal">
+  <div class="modal coach-modal">
+    <button type="button" class="coach-cerrar" data-action="coachCerrarFicha" aria-label="Close">✕</button>
+    <div class="modal-title" id="coach-pf-titulo">Player</div>
+    <p class="coach-nota" id="coach-pf-candado" hidden>This player's details are kept by the player (Player Portal) or by FEROCIA, so you can view them but not change them.</p>
+    <form id="coach-player-form" novalidate>
+      <input type="hidden" id="coach-pf-id">
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-first">First name *</label><input type="text" id="coach-pf-first" maxlength="60" required></div>
+        <div class="form-group"><label for="coach-pf-last">Last name *</label><input type="text" id="coach-pf-last" maxlength="60" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-email">Email</label><input type="email" id="coach-pf-email" maxlength="120" autocomplete="off"></div>
+        <div class="form-group"><label>Phone *</label><div id="coach-pf-phone"></div></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-gender">Gender *</label>
+          <select id="coach-pf-gender"><option value="">-- Select --</option><option value="Male">Male</option><option value="Female">Female</option></select></div>
+        <div class="form-group"><label for="coach-pf-dob">Date of Birth</label><input type="date" id="coach-pf-dob"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-city">City</label><input type="text" id="coach-pf-city" maxlength="80" list="city-suggestions"></div>
+        <div class="form-group"><label for="coach-pf-state">State</label><select id="coach-pf-state"></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-whatsapp">WhatsApp</label>
+          <select id="coach-pf-whatsapp"><option value="unknown">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+        <div class="form-group"><label for="coach-pf-dupr">DUPR ID <span class="du-opcional">(optional)</span></label>
+          <input type="text" id="coach-pf-dupr" class="du-codigo" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="coach-pf-level">Skill Level <span class="coach-bloq">set by FEROCIA</span></label><input type="text" id="coach-pf-level" disabled></div>
+        <div class="form-group"><label for="coach-pf-rating">Coach Rating <span class="coach-bloq">set by FEROCIA</span></label><input type="text" id="coach-pf-rating" disabled></div>
+      </div>
+      <div class="coach-error" id="coach-pf-error" role="alert" hidden></div>
+      <div class="coach-pie">
+        <button type="button" class="btn btn-outline btn-sm coach-peligro" id="coach-pf-quitar" data-action="coachQuitarJugador" hidden>Remove from my list</button>
+        <button type="submit" class="btn btn-primary" id="coach-pf-guardar">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 160: agregar un jugador de la comunidad con su código (admin-coach.js). -->
+<div class="modal-bg" id="coach-code-modal">
+  <div class="modal coach-modal coach-modal-chico">
+    <button type="button" class="coach-cerrar" data-action="coachCerrarCodigo" aria-label="Close">✕</button>
+    <div class="modal-title">Add with player code</div>
+    <p class="coach-nota">Ask the player for the 6-character code in their Player Portal (Account). They will get a request to accept.</p>
+    <form id="coach-code-form" novalidate>
+      <div class="form-group"><label for="coach-code-input">Player code</label>
+        <input type="text" id="coach-code-input" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234"></div>
+      <div class="coach-error" id="coach-code-msg" role="status" hidden></div>
+      <div class="coach-pie"><button type="submit" class="btn btn-primary">Send request</button></div>
+    </form>
+  </div>
+</div>
+
 <div class="modal-bg" id="edit-modal">
   <div class="modal" style="position:relative;">
     <button onclick="closeModal()" style="position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:8px;border:0.5px solid var(--divider-color);background:white;color:#e53935;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:1;">✕</button>
@@ -3538,21 +3725,23 @@
      ficha del jugador, y cargado antes que los dos. -->
 <script src="source-labels.js?v=20260928b"></script>
 <script src="admin-state.js?v=20261127b"></script>
+<script src="admin-coach.js?v=20261217a"></script>
+<script src="admin-coaches.js?v=20261217a"></script>
 <script src="admin-incident-reports.js?v=20261110a"></script>
-<script src="admin-ladder-selector.js?v=20261127b"></script>
+<script src="admin-ladder-selector.js?v=20261217a"></script>
 <script src="admin-orders.js?v=20260928b"></script>
 <!-- Ajuste 24: los videos de la Academy (lo común, y la pantalla). -->
 <script src="videos-common.js?v=20261027a"></script>
 <script src="admin-videos.js?v=20261110a"></script>
-<script src="admin-email-utils.js?v=20261216a"></script>
+<script src="admin-email-utils.js?v=20261217a"></script>
 <script src="admin-rich-editor.js?v=20261009b"></script>
-<script src="admin-share.js?v=20261123a"></script>
+<script src="admin-share.js?v=20261217a"></script>
 <script src="admin-player-status-history.js?v=20260928b"></script>
 <script src="admin-player-profile.js?v=20261127b"></script>
-<script src="admin-ladder-standings.js?v=20261204a"></script>
-<script src="admin-sessions.js?v=20261110a"></script>
+<script src="admin-ladder-standings.js?v=20261217a"></script>
+<script src="admin-sessions.js?v=20261217a"></script>
 <script src="admin-print-roster.js?v=20260928b"></script>
-<script src="admin-ladder-management.js?v=20261127b"></script>
+<script src="admin-ladder-management.js?v=20261217a"></script>
 <!-- El limpiador de los mensajes guardados (DOMPurify 3.4.16, Apache-2.0 / MPL-2.0), copiado en el sitio. -->
 <script src="purify.min.js?v=3.4.16"></script>
 <script src="admin-communications.js?v=20261103d"></script>
@@ -3576,9 +3765,9 @@
 <!-- §105: los días de las clínicas (antes de app.js, que los usa al guardar). -->
 <script src="event-days.js?v=20261020a"></script>
 <script src="admin-event-days.js?v=20261020a"></script>
-<script src="app.js?v=20261127b"></script>
+<script src="app.js?v=20261217a"></script>
 
-<script src="tournament.js?v=20261127c"></script>
+<script src="tournament.js?v=20261217a"></script>
 <!-- §116 Auto Courts (SQL 131): las canchas automáticas del round robin. Después de tournament.js. -->
 <script src="admin-auto-courts.js?v=20261124a"></script>
 <script src="admin-checkin.js?v=20261123a"></script>
@@ -3587,21 +3776,21 @@
 <!-- §132 Team Challenge de los torneos (SQL 150). Después de tournament.js y admin-checkin.js. -->
 <script src="admin-team-challenge.js?v=20261130a"></script>
 <!-- Ajuste 30: después de app.js, porque espera a window.app.authReady. -->
-<script src="admin-avisos-problemas.js?v=20261014a"></script>
+<script src="admin-avisos-problemas.js?v=20261217a"></script>
 <!-- Portal del Jugador (hitos 3 y 4): Player claims. Después de app.js, como el
      contador de arriba: necesita window.app.authReady para su círculo rojo. -->
-<script src="admin-player-claims.js?v=20261014e"></script>
+<script src="admin-player-claims.js?v=20261217a"></script>
 <!-- Matchmaking M-2a: Player Safety (también después de app.js, por su círculo rojo). -->
-<script src="admin-player-safety.js?v=20261015b"></script>
+<script src="admin-player-safety.js?v=20261217a"></script>
 <!-- §123 (SQL 143): fotos de los eventos y pedidos de "Remove me" (después de app.js, por su círculo rojo). -->
-<script src="admin-event-photos.js?v=20261127b"></script>
-<script src="admin-play-games.js?v=20261016b"></script>
+<script src="admin-event-photos.js?v=20261217a"></script>
+<script src="admin-play-games.js?v=20261217a"></script>
 <!-- §118: Lessons (SQL 134 + función "lessons"). -->
-<script src="admin-lessons.js?v=20261112a"></script>
+<script src="admin-lessons.js?v=20261217a"></script>
 <!-- SQL 106: Player Portal → Portal activity (después de app.js). -->
 <script src="admin-portal-activity.js?v=20261017a"></script>
 <!-- §113: Reviews (después de app.js, por su círculo rojo). -->
-<script src="admin-reviews.js?v=20261124b"></script>
+<script src="admin-reviews.js?v=20261217a"></script>
 <!-- §129: Reviews → Insights (temas, números, CSV). -->
 <script src="admin-reviews-insights.js?v=20261124b"></script>
 <script>

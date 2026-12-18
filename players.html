@@ -18,12 +18,14 @@
 <meta name="twitter:image"       content="https://ferociasports.com/og-preview.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="design-tokens.css?v=20261013a">
+<link rel="stylesheet" href="anfitrion.css?v=20261217a">
 <script src="config.js?v=20260824"></script>
 <!-- SRI (§101): supabase-js fijo en 2.118.0; el navegador sólo lo ejecuta si es EXACTAMENTE ese archivo.
      Si se cambia la versión, hay que poner la huella nueva al mismo tiempo (o la página no arranca). -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
 <script src="db.js?v=20260824"></script>
 <script src="assets.js?v=20261013a"></script>
+<script src="anfitrion.js?v=20261217a"></script>
 <style>
   /* Color/typography/radius tokens now come from design-tokens.css. */
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -197,6 +199,8 @@
   </div>
   <span class="ladder-pill" id="ladder-name">Loading...</span>
 </header>
+<!-- 160: "FEROCIA · Hosted by Coach X · sede" si la escalera es de un coach (anfitrion.js). -->
+<div class="anfitrion" id="anfitrion" hidden></div>
 
 <nav>
   <button class="active" id="tab-standings" data-tab="standings">Standings</button>
@@ -734,6 +738,7 @@
       }
       ladderData = ladders[0];
       document.getElementById('ladder-name').textContent = ladderData.name;
+      if (window.FerociaAnfitrion) window.FerociaAnfitrion.pintar('anfitrion', ladderData);   // 160
       document.title = `${ladderData.name} — Ferocia Ladder Hub`;
 
       // EXACT same fetch as old players.html

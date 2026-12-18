@@ -64,6 +64,12 @@
 
   async function api(path, method = 'GET', body = null) {
     method = method.toUpperCase();
+    /* 160: en el panel de un coach, las listas de escaleras y torneos
+       sólo con las suyas (admin-coach.js). Para la administradora no
+       cambia nada. La base lo protege igual: esto es para no enseñar. */
+    if (window.CoachMode && typeof window.CoachMode.filtro === 'function') {
+      path = window.CoachMode.filtro(path, method);
+    }
 
     // Split "table?queryString" into table + URLSearchParams
     const qIdx = path.indexOf('?');
