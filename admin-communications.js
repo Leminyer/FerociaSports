@@ -504,7 +504,11 @@
                    como dos filas idénticas con el mismo asunto. */
                 (e.meta && e.meta.solo_admin)
                   ? ' ' + pastilla('Test', { bg: '#f4f5f8', fg: '#6b7a99' })
-                  : ''}${encuesta ? ' ' + pastilla(encuesta, { bg: '#e8f0ff', fg: '#174CCC' }) : ''}</td>
+                  : ''}${encuesta ? ' ' + pastilla(encuesta, { bg: '#e8f0ff', fg: '#174CCC' }) : ''}${
+                /* 163: lo mandó un coach. */
+                (e.meta && e.meta.coach && e.meta.coach.name)
+                  ? ' ' + pastilla(`Coach: ${e.meta.coach.name}`, { bg: '#fff4e5', fg: '#9a5b00' })
+                  : ''}</td>
               <td style="${TD}font-size:13px;font-weight:700;color:var(--text);">${window.esc(e.subject || '(no subject)')}</td>
               <td style="${TD}font-size:12px;color:var(--text-muted);white-space:nowrap;">${window.esc(entrega)}${fallos}${problemas}${alertaRechazos}${contestaron}</td>
               <td style="${TD}white-space:nowrap;">${pastillaEstado(e.status)}</td>

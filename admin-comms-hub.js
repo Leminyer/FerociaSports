@@ -96,6 +96,10 @@
      asunto no deja escribir más; el mensaje se cuenta en caracteres de
      texto (sin el formato) y, pasado el tope, no se manda. */
   const MAX_ASUNTO_HUB = 120;
+
+  /* 163: un coach usa este mismo formulario, recortado (sólo anuncios a
+     SU escalera o SU torneo; lo comprueba el servidor). */
+  const esCoach = () => !!(window.CoachMode && window.CoachMode.esCoach && window.CoachMode.esCoach());
   const MAX_TEXTO_HUB  = 5000;
 
   /* Por qué alguien no recibe. El código lo pone el servidor. */
@@ -106,6 +110,8 @@
     invalid_email: { corto: 'Invalid email', plural: (n) => `${n} with an invalid email` },
     /* §112 (SQL 124): marcado "Do not email" en su ficha. */
     do_not_email:  { corto: 'Do not email',  plural: (n) => `${n} marked "Do not email"` },
+    /* 163: lo que ve un coach en lugar de "Do not email". */
+    not_receiving: { corto: 'Not receiving', plural: (n) => `${n} not receiving emails` },
     /* §113 (SQL 128): en una review, ya la recibió de este evento. */
     already_reviewed: { corto: 'Already received', plural: (n) => `${n} already received this review` },
   };
@@ -383,7 +389,9 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
 
     const t = TEXTOS[tipo];
     $('hub-title').textContent = t.titulo;
-    $('hub-sub').textContent = t.sub;
+    /* 163: el coach sólo manda anuncios. */
+    $('hub-sub').textContent = esCoach()
+      ? `Send an announcement to one of your ${tipo === 'tournament' ? 'tournaments' : 'ladders'}' players.` : t.sub;
     $('hub-seg-all-text').textContent = t.todos;
     document.querySelectorAll('#hub-panel .hub-top-icon [data-icon]').forEach((i) => {
       i.hidden = i.dataset.icon !== tipo;
@@ -569,9 +577,11 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
     /* Las divisiones se piden aparte y sin esperar: la vista previa de
        "todos" no las necesita, y el botón aparece cuando llegan. */
     if (_tipo === 'tournament') cargarDivisiones();
-    if (_tipo === 'ladder') cargarEncuestas();
-    cargarResenaPrevia();
+    /* 163: un coach no manda encuestas ni reseñas: no hace falta mirarlas. */
+    if (_tipo === 'ladder' && !esCoach()) cargarEncuestas();
+    if (!esCoach()) cargarResenaPrevia();
     ponerSegmento('all');
+    window.CoachAvisos?.pintarTope?.();
   }
 
   async function cargarDivisiones() {
@@ -984,7 +994,7 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
     const filas = orden.map((p) => {
       const estado = p.included
         ? '<span class="pill pill-active">Receives</span>'
-        : `<span class="pill ${p.excluded_reason === 'sub' || p.excluded_reason === 'inactive' || p.excluded_reason === 'do_not_email'
+        : `<span class="pill ${p.excluded_reason === 'sub' || p.excluded_reason === 'inactive' || p.excluded_reason === 'do_not_email' || p.excluded_reason === 'not_receiving'
               || p.excluded_reason === 'already_reviewed'
               ? 'pill-inactive' : 'hub-pill-warn'}">${esc(MOTIVOS[p.excluded_reason]?.corto || p.excluded_reason)}</span>`;
       return `<tr class="${p.included ? '' : 'hub-row-out'}">
@@ -1107,7 +1117,7 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
   /* El texto de partida de cada audiencia. Sólo si el mensaje está como
      lo dejó la plantilla anterior: lo escrito a mano no se pisa. */
   function prepararMensaje() {
-    const clases = CLASES_DE[_tipo] || ['announcement'];
+    const clases = esCoach() ? ['announcement'] : (CLASES_DE[_tipo] || ['announcement']);   // 163
     $('hub-kind-wrap').hidden = clases.length < 2;
     $('hub-kind-availability').hidden = !clases.includes('availability');
     /* §113: con otra escalera o torneo que no está completado, la review
@@ -1240,10 +1250,16 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
     try { cabecera = await archivo.slice(0, 1024).text(); } catch (e) { /* se queda vacía */ }
     if (!cabecera.includes('%PDF-')) { toast('This file is not a valid PDF.', true); return; }
 
+    /* 163: el coach sube sólo en SU carpeta ("hub/coach-<id>-…"); la base
+       no le deja otra. */
+    const yo = esCoach() && window.auth && window.auth.coach ? window.auth.coach() : null;
+    if (esCoach() && !(yo && yo.coach_id)) { toast('Could not prepare the upload. Reload the page and try again.', true); return; }
+
     const turno = ++_turnoAdjunto;
     _subiendo = true;
     pintarAdjunto();
-    const path = `hub/${crypto.randomUUID()}/${nombreEnCarpeta(archivo.name)}`;
+    const carpeta = yo ? `coach-${yo.coach_id}-${crypto.randomUUID()}` : crypto.randomUUID();
+    const path = `hub/${carpeta}/${nombreEnCarpeta(archivo.name)}`;
     let error = null;
     try {
       /* Se sube con el tipo puesto a mano: supabase-js manda el tipo que
@@ -1626,8 +1642,8 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
         title:   `Send to ${s.people} player${s.people === 1 ? '' : 's'}?`,
         message: `"${asunto}" will be emailed to ${s.people} player${s.people === 1 ? '' : 's'} `
                + `(${s.emails} email address${s.emails === 1 ? '' : 'es'}) in ${donde}${conAdjunto}, `
-               + 'plus a copy to you. This cannot be undone. '
-               + 'To check it first, cancel and use "Send only to me".',
+               + (esCoach() ? `(${s.emails} of your monthly emails). ` : 'plus a copy to you. ')   // 163
+               + 'This cannot be undone. To check it first, cancel and use "Send only to me".',
         okLabel: `Send to ${s.people}`,
         cancelLabel: 'Cancel',
         danger: true,
@@ -1678,6 +1694,7 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
       ensayo.sync();
       btn.focus();
     }
+    window.CoachAvisos?.pintarTope?.();   // 163: los correos que le quedan, al día
 
     if (!r.ok) {
       console.error('[comms-hub] send failed:', r);
@@ -1699,7 +1716,7 @@ I'm looking forward to an amazing season of friendly competition and good vibes 
     if (soloAdmin) {
       ensayo.reset();
       toast(d.sent
-        ? `✅ Rehearsal sent to ${CFG.ADMIN_EMAIL} only. Nobody else received it. The checkbox is now off — press Send again to send it for real.`
+        ? `✅ Rehearsal sent to ${esCoach() ? 'you' : CFG.ADMIN_EMAIL} only. Nobody else received it. The checkbox is now off — press Send again to send it for real.`
         : `Rehearsal did not go out: ${window.resumenEnvio(d)}`, !d.sent);
       return;
     }

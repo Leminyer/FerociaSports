@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
 <!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
-<link rel="stylesheet" href="admin-coach.css?v=20261218b">
+<link rel="stylesheet" href="admin-coach.css?v=20261219a">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
@@ -301,6 +301,11 @@
         <div id="coach-home-pedidos"><div class="coach-vacio">Loading…</div></div>
         <button type="button" class="btn btn-outline btn-sm coach-mt" data-action="coachIrJugadores">Go to My players</button>
       </section>
+      <!-- 163: sus correos del mes (admin-coach-avisos.js). -->
+      <section class="coach-tarjeta">
+        <h2 class="coach-tarjeta-titulo">Emails to my players</h2>
+        <div id="coach-home-correos"><div class="coach-vacio">Loading…</div></div>
+      </section>
     </div>
   </div>
 
@@ -448,7 +453,7 @@
       <div class="section-header">
         <div class="dash-section-title">Season Standings</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" class="btn btn-teal btn-sm solo-admin" data-action="hubNotifyLadder">Notify Players</button>
+          <button type="button" class="btn btn-teal btn-sm coach-avisa" data-action="hubNotifyLadder">Notify Players</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="printStandings" style="display:flex;align-items:center;gap:6px;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Export Standings
@@ -1634,6 +1639,8 @@
             <div class="hub-top-text">
               <h2 class="hub-title" id="hub-title"></h2>
               <p class="hub-sub" id="hub-sub"></p>
+              <!-- 163: los correos que le quedan al coach este mes. -->
+              <p class="hub-coach-tope" id="hub-coach-tope" hidden></p>
             </div>
           </div>
 
@@ -2896,6 +2903,12 @@
       <div class="form-row">
         <div class="form-group"><label for="cch-precio">Monthly price (USD)</label><input type="number" id="cch-precio" min="0" step="0.01"></div>
       </div>
+      <!-- 163: avisos del coach a sus jugadores (admin-coaches.js). -->
+      <div class="form-row" id="cch-avisos-fila" hidden>
+        <div class="form-group"><label for="cch-avisos">Emails to players</label>
+          <select id="cch-avisos"><option value="on">On</option><option value="off">Off (cannot send)</option></select></div>
+        <div class="form-group"><label for="cch-tope">Monthly email limit</label><input type="number" id="cch-tope" min="0" max="5000" step="1"></div>
+      </div>
       <div class="form-group"><label for="cch-notas">Notes (only you see them)</label><textarea id="cch-notas" rows="3" maxlength="2000" class="cch-notas"></textarea></div>
       <div class="coach-error" id="cch-error" role="alert" hidden></div>
       <div class="coach-pie"><button type="submit" class="btn btn-primary">Save</button></div>
@@ -3742,8 +3755,9 @@
      ficha del jugador, y cargado antes que los dos. -->
 <script src="source-labels.js?v=20260928b"></script>
 <script src="admin-state.js?v=20261127b"></script>
-<script src="admin-coach.js?v=20261218a"></script>
-<script src="admin-coaches.js?v=20261218a"></script>
+<script src="admin-coach.js?v=20261219a"></script>
+<script src="admin-coach-avisos.js?v=20261219a"></script>
+<script src="admin-coaches.js?v=20261219a"></script>
 <script src="admin-seguridad.js?v=20261218a"></script>
 <script src="admin-incident-reports.js?v=20261110a"></script>
 <script src="admin-ladder-selector.js?v=20261217a"></script>
@@ -3751,7 +3765,7 @@
 <!-- Ajuste 24: los videos de la Academy (lo común, y la pantalla). -->
 <script src="videos-common.js?v=20261027a"></script>
 <script src="admin-videos.js?v=20261110a"></script>
-<script src="admin-email-utils.js?v=20261217a"></script>
+<script src="admin-email-utils.js?v=20261219a"></script>
 <script src="admin-rich-editor.js?v=20261009b"></script>
 <script src="admin-share.js?v=20261217a"></script>
 <script src="admin-player-status-history.js?v=20260928b"></script>
@@ -3762,11 +3776,11 @@
 <script src="admin-ladder-management.js?v=20261217a"></script>
 <!-- El limpiador de los mensajes guardados (DOMPurify 3.4.16, Apache-2.0 / MPL-2.0), copiado en el sitio. -->
 <script src="purify.min.js?v=3.4.16"></script>
-<script src="admin-communications.js?v=20261103d"></script>
+<script src="admin-communications.js?v=20261219a"></script>
 <!-- §115: Send Text & WhatsApp (también los botones de la ficha del jugador). -->
 <script src="admin-text-whatsapp.js?v=20261106a"></script>
 <script src="admin-delivery-problems.js?v=20261014a"></script>
-<script src="admin-comms-hub.js?v=20261103c"></script>
+<script src="admin-comms-hub.js?v=20261219a"></script>
 <script src="admin-comms-results.js?v=20261204a"></script>
 <script src="admin-promotions.js?v=20261218b"></script>
 <script src="admin-subscriber-reminder.js?v=20261005a"></script>
@@ -3783,9 +3797,9 @@
 <!-- §105: los días de las clínicas (antes de app.js, que los usa al guardar). -->
 <script src="event-days.js?v=20261020a"></script>
 <script src="admin-event-days.js?v=20261020a"></script>
-<script src="app.js?v=20261218a"></script>
+<script src="app.js?v=20261219a"></script>
 
-<script src="tournament.js?v=20261218b"></script>
+<script src="tournament.js?v=20261219a"></script>
 <!-- §116 Auto Courts (SQL 131): las canchas automáticas del round robin. Después de tournament.js. -->
 <script src="admin-auto-courts.js?v=20261124a"></script>
 <script src="admin-checkin.js?v=20261218b"></script>
@@ -3801,7 +3815,7 @@
 <!-- Matchmaking M-2a: Player Safety (también después de app.js, por su círculo rojo). -->
 <script src="admin-player-safety.js?v=20261217a"></script>
 <!-- §123 (SQL 143): fotos de los eventos y pedidos de "Remove me" (después de app.js, por su círculo rojo). -->
-<script src="admin-event-photos.js?v=20261217a"></script>
+<script src="admin-event-photos.js?v=20261219a"></script>
 <script src="admin-play-games.js?v=20261217a"></script>
 <!-- §118: Lessons (SQL 134 + función "lessons"). -->
 <script src="admin-lessons.js?v=20261217a"></script>

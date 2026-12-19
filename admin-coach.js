@@ -25,7 +25,9 @@
   'use strict';
 
   const PAGINAS = new Set(['coach-home', 'coach-players', 'ladder', 'sessions', 'entry',
-    'ladders', 't-tournaments', 'tournament-view', 'share']);
+    'ladders', 't-tournaments', 'tournament-view', 'share',
+    'communications']);   // 163: sólo para "Notify Players" (no sale en su menú)
+  const SIN_MENU = new Set(['communications']);
   const EQUIVALE = { home: 'coach-home', players: 'coach-players', 'add-player': 'coach-players',
     'player-profile': 'coach-players' };
   const NAV_LIBRE = new Set(['sbGoHome', 'sbShowLadder', 'sbShowTournament', 'signOut',
@@ -89,7 +91,10 @@
     botones.forEach((b) => {
       const accion = b.dataset.action;
       let ok = NAV_LIBRE.has(accion);
-      if (accion === 'showPage') ok = PAGINAS.has(EQUIVALE[b.dataset.page] || b.dataset.page);
+      if (accion === 'showPage') {
+        const destino = EQUIVALE[b.dataset.page] || b.dataset.page;
+        ok = PAGINAS.has(destino) && !SIN_MENU.has(destino);
+      }
       if (!ok) b.classList.add('coach-oculto');
     });
     // "Players" y "Add Player" llevan a la misma pantalla: se deja Players.
@@ -148,6 +153,7 @@
     pintarEscaleras(esc1.status === 'fulfilled' ? esc1.value : null);
     pintarTorneos(tor.status === 'fulfilled' ? tor.value : null);
     pintarPedidos($('coach-home-pedidos'), ped.status === 'fulfilled' ? ped.value : null);
+    window.CoachAvisos?.inicio?.();   // 163: sus correos del mes
   }
 
   function pintarEscaleras(lista) {

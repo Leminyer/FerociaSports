@@ -273,3 +273,69 @@
 /* 161: el botón "Two-step verification" sale sólo después de entrar
    (.sb-item pone display, que si no taparía el atributo hidden). */
 #sb-seguridad[hidden] { display: none; }
+
+/* ─── 163: avisos del coach ──────────────────────────────────
+   "Notify Players" sólo si sus avisos están encendidos (admin-coach-
+   avisos.js pone coach-sin-avisos) y no es de sólo lectura. */
+.coach-solo-lectura .coach-avisa,
+.coach-sin-avisos .coach-avisa { display: none !important; }
+
+/* En Communications, el coach sólo ve el formulario del aviso: sin las
+   pestañas, el inicio de canales, las campañas, la vuelta a "All
+   channels", las encuestas, "By Poll Answer", jugadores elegidos a mano
+   ni la columna de correos de la lista. */
+.modo-coach #page-communications > div:first-child,
+.modo-coach #page-communications > div:nth-child(2),
+.modo-coach #co-tabs,
+.modo-coach #co-send-home,
+.modo-coach #promo-panel,
+.modo-coach #page-communications .co-tab-content:not([data-tab="send"]),
+.modo-coach #hub-panel .hub-aside,
+.modo-coach #hub-seg-poll,
+.modo-coach #hub-seg-selected,
+.modo-coach #hub-seg-poll-wrap,
+.modo-coach #hub-selected-wrap,
+.modo-coach #hub-kind-wrap,
+.modo-coach #hub-people .hub-td-mail,
+.modo-coach #hub-people th:nth-child(2) { display: none !important; }
+/* Sin la columna de "All channels", el formulario ocupa todo el ancho. */
+.modo-coach #hub-panel.hub-layout { grid-template-columns: minmax(0, 1fr); }
+
+.hub-coach-tope {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--teal, #0f766e);
+}
+.hub-coach-tope.hub-coach-tope-bajo { color: var(--danger, #b42318); }
+
+.coach-correos-tope { margin: 0 0 6px; font-weight: 700; }
+.coach-correos-tope.coach-correos-bajo { color: var(--danger, #b42318); }
+.coach-correos { list-style: none; margin: 10px 0 0; padding: 0; }
+.coach-correo {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border, #e5e7eb);
+  font-size: 13px;
+}
+.coach-correo-fecha { color: var(--text-muted, #6b7280); grid-row: span 2; }
+.coach-correo-asunto { font-weight: 600; overflow-wrap: anywhere; }
+.coach-correo-dato { grid-column: 2; color: var(--text-muted, #6b7280); }
+.coach-correo-estado { grid-column: 3; grid-row: 1; font-weight: 600; }
+.coach-correo-failed { color: var(--danger, #b42318); }
+.coach-correo-prueba {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--bg-soft, #f3f4f6);
+  color: var(--text-muted, #6b7280);
+}
+.cch-avisos-off { font-weight: 700; color: var(--danger, #b42318); }
+.form-row[hidden] { display: none !important; }
+
+/* 163: fotos de sus eventos. Read-only las ve, sin subir ni borrar. */
+.coach-solo-lectura .ep-drop,
+.coach-solo-lectura .ep-x { display: none !important; }

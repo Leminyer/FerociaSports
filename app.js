@@ -492,7 +492,7 @@
     if (name === 'player-claims') window.AdminPageLoaders.playerClaims?.();
     if (name === 'player-safety') window.AdminPageLoaders.playerSafety?.();
     if (name === 'photo-requests') window.AdminPageLoaders.photoRequests?.();   // §123
-    if (name === 'ladder' && !window.CoachMode?.esCoach()) window.AdminPageLoaders.eventPhotosLadder?.();   // §123: fotos de la escalera (sólo admin)
+    if (name === 'ladder') window.AdminPageLoaders.eventPhotosLadder?.();   // §123: fotos de la escalera (163: también el coach, de las suyas)
     if (window.CoachMode) window.CoachMode.alMostrar(pedida, name);   // 160: inicio y jugadores del coach
     if (name === 'play-games') window.AdminPageLoaders.playGames?.();
     if (name === 'portal-activity') window.AdminPageLoaders.portalActivity?.();

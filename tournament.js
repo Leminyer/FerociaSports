@@ -1926,7 +1926,7 @@ function renderTournamentDetail(t, categories) {
     <div class="td-action-bar">
       <span class="td-start-hint" id="td-start-hint" style="display:none;font-size:10px;font-weight:700;color:#b0bbd6;padding:0 6px;"></span>
       ${startBtnHTML}
-      <button type="button" data-action="hubNotifyTournament" data-id="${t.id}" class="btn btn-teal btn-sm solo-admin">Notify Players</button>
+      <button type="button" data-action="hubNotifyTournament" data-id="${t.id}" class="btn btn-teal btn-sm coach-avisa">Notify Players</button>
       <button onclick="printTournamentRoster(this)"
         data-tid="${t.id}" data-tname="${tEsc(t.name)}" data-tdate="${tEsc(t.date || '')}"
         data-catids="${categories.map(c => c.id).join(',')}"
@@ -1975,7 +1975,8 @@ function renderTournamentDetail(t, categories) {
   const _esCoach = window.CoachMode && window.CoachMode.esCoach();
   if (!_esCoach) loadTournamentIncidents(t.id);
   /* §123 (SQL 143): las fotos del torneo (admin-event-photos.js). */
-  if (window.EventPhotos && !_esCoach) window.EventPhotos.montar('tournament', t.id, 'ep-tournament');
+  // 163: el coach también maneja las fotos de SUS torneos (7B, 2A).
+  if (window.EventPhotos) window.EventPhotos.montar('tournament', t.id, 'ep-tournament');
 }
 async function switchCategory(catId, tId) {
   tCurrentCategoryId = catId;

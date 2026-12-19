@@ -49,6 +49,9 @@
 
   let coaches = [];
   let con2fa = new Map();   // 161: coach_id -> tiene la verificación en dos pasos
+  /* 163: coach_id -> { emails_enabled, monthly_email_cap, used_this_month }.
+     null = el SQL 163 no está (no se enseña nada de los avisos). */
+  let avisos = null;
 
   async function cargar() {
     const caja = $('cch-lista');
@@ -65,6 +68,12 @@
       const filas = await rpc('admin_coaches_2fa');
       (filas || []).forEach((f) => con2fa.set(Number(f.coach_id), f.tiene_2fa === true));
     } catch (_) { /* SQL 161 sin instalar */ }
+    // 163: los avisos de cada coach (tope, interruptor, gastados).
+    avisos = null;
+    try {
+      const filas = await rpc('admin_coaches_avisos');
+      avisos = new Map((filas || []).map((f) => [Number(f.coach_id), f]));
+    } catch (_) { /* SQL 163 sin instalar */ }
     pintar();
     cargarAsignar();
   }
@@ -83,7 +92,7 @@
             c.login_email && con2fa.has(c.id) ? `<span class="cch-2fa${con2fa.get(c.id) ? ' cch-2fa-on' : ''}">${con2fa.get(c.id) ? '2FA on' : '2FA off'}</span>` : ''}</div>
           <div class="coach-fila-dato">${c.login_email ? 'Login: ' + esc(c.login_email) : 'No login yet'}${c.default_location ? ' · ' + esc(c.default_location) : ''}</div>
         </div>
-        <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players</div>
+        <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players${textoAvisos(c.id)}</div>
         <span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>
         <div class="cch-botones">
           ${c.login_email ? '' : `<button type="button" class="btn btn-teal btn-sm" data-action="cchInvitar" data-id="${c.id}">Invite</button>`}
@@ -93,8 +102,21 @@
       </div>`).join('');
   }
 
+  /* 163: " · Emails 12 of 300 this month" o " · Emails off". */
+  function textoAvisos(id) {
+    const a = avisos && avisos.get(Number(id));
+    if (!a) return '';
+    if (!a.emails_enabled) return ' · <span class="cch-avisos-off">Emails off</span>';
+    return ` · Emails ${Number(a.used_this_month) || 0} of ${Number(a.monthly_email_cap) || 0} this month`;
+  }
+
   /* ─── Crear / editar ─────────────────────────────────────── */
   function abrir(c) {
+    // 163: los avisos del coach (sólo con el SQL 163).
+    const a = c && avisos ? avisos.get(Number(c.id)) : null;
+    $('cch-avisos-fila').hidden = !avisos;
+    $('cch-avisos').value = a && a.emails_enabled === false ? 'off' : 'on';
+    $('cch-tope').value = a ? String(a.monthly_email_cap) : '300';
     $('cch-titulo').textContent = c ? `Edit ${c.full_name}` : 'New coach';
     $('cch-id').value = c ? String(c.id) : '';
     $('cch-nombre').value = c ? (c.full_name || '') : '';
@@ -125,9 +147,29 @@
       notes: $('cch-notas').value.trim(),
     };
     if (!nombre) { mostrarError('cch-error', ERRORES.invalid_data); return; }
+    // 163: el tope, un número entero de 0 a 5000.
+    const tope = Number($('cch-tope').value);
+    if (avisos && (!Number.isInteger(tope) || tope < 0 || tope > 5000)) {
+      mostrarError('cch-error', 'The monthly email limit must be a whole number from 0 to 5000.');
+      return;
+    }
     try {
       const r = await rpc('admin_coach_guardar', { p_id: id ? Number(id) : null, p: datos });
       if (!r || !r.ok) { mostrarError('cch-error', textoError(r)); return; }
+      if (avisos) {
+        const cid = Number(id || r.id);
+        const a = avisos.get(cid);
+        const on = $('cch-avisos').value !== 'off';
+        if (!a || a.emails_enabled !== on || Number(a.monthly_email_cap) !== tope) {
+          try {
+            await rpc('admin_coach_avisos_guardar', { p_coach_id: cid, p_enabled: on, p_cap: tope });
+          } catch (e) {
+            mostrarError('cch-error', 'The coach was saved, but the email settings were not. Please try again.');
+            cargar();
+            return;
+          }
+        }
+      }
       $('cch-modal').classList.remove('open');
       toast(id ? 'Coach updated' : 'Coach added');
       cargar();

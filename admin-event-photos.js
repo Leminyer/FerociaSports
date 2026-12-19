@@ -31,6 +31,10 @@
   const CALIDAD = 0.82;
   const CADA = 3 * 60 * 1000;  // el círculo rojo se pone al día cada 3 minutos
   const sb = () => window.supabase;
+  /* 163: el coach maneja las fotos de SUS eventos con sus propias
+     funciones (coach_fotos…); los "Remove me" los decide sólo ella. */
+  const esCoach = () => !!(window.CoachMode && window.CoachMode.esCoach && window.CoachMode.esCoach());
+  const fn = (nombre) => `${esCoach() ? 'coach' : 'admin'}_${nombre}`;
   const esc = (x) => window.esc(x == null ? '' : String(x));
   const $ = (id) => document.getElementById(id);
 
@@ -38,9 +42,12 @@
   const errorLegible = (err) => {
     const m = String((err && err.message) || err || '');
     if (/too_many/.test(m)) return `This event already has ${MAX} photos. Delete one to add another.`;
-    if (/not_authorized|permission denied|row-level security|Unauthorized/i.test(m)) return 'Your admin access could not be confirmed. Sign in again.';
+    if (/not_authorized|permission denied|row-level security|Unauthorized/i.test(m)) {
+      return esCoach() ? 'You can\'t change the photos of this event.' : 'Your admin access could not be confirmed. Sign in again.';
+    }
     if (faltaSql(m)) return 'Photos are not installed yet (SQL 143).';
     if (/already_decided|request_not_found|photo_not_found/.test(m)) return 'This was already handled. The list is refreshed.';
+    if (/pending_request/.test(m)) return 'A player asked to be removed from this photo. FEROCIA reviews it.';
     if (/not_an_image/.test(m)) return 'One of the files is not a photo we can read (use JPG or PNG).';
     return 'Something went wrong. Please try again in a moment.';
   };
@@ -96,7 +103,8 @@
       <section class="ep-bloque" aria-labelledby="${slot.id}-t">
         <div class="ep-cab">
           <h3 class="ep-titulo" id="${slot.id}-t">Photos <span class="ep-tag ep-tag-azul" data-ep="cuenta">—</span></h3>
-          <span class="ep-nota">🔒 Only players of this ${s.kind === 'tournament' ? 'tournament' : 'ladder'} see them, in their Player Portal.</span>
+          <span class="ep-nota">🔒 Only players of this ${s.kind === 'tournament' ? 'tournament' : 'ladder'} see them, in their Player Portal.${
+            esCoach() ? ' If a player asks to be removed from a photo, it is hidden and FEROCIA reviews the request.' : ''}</span>
         </div>
         <div class="ep-cont">
           <label class="ep-drop" data-ep="drop">
@@ -122,7 +130,7 @@
     const mia = ++s.vez;
     const grid = slot.querySelector('[data-ep="grid"]');
     try {
-      const { data, error } = await sb().rpc('admin_fotos', { p_kind: s.kind, p_event_id: s.id });
+      const { data, error } = await sb().rpc(fn('fotos'), { p_kind: s.kind, p_event_id: s.id });
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
       const fotos = (data && data.photos) || [];
@@ -139,7 +147,8 @@
         <figure class="ep-foto${f.hidden ? ' ep-foto-oculta' : ''}">
           ${urls[f.path] ? `<img src="${esc(urls[f.path])}" alt="Photo ${i + 1}" loading="lazy">` : ''}
           ${f.hidden ? '<span class="ep-oculta">Hidden · removal request</span>' : ''}
-          <button type="button" class="ep-x" data-action="epBorrar" data-slot="${esc(slotId)}" data-id="${esc(f.id)}" aria-label="Delete photo ${i + 1}">✕</button>
+          ${f.hidden && esCoach() ? '' /* 163: ésa la decide FEROCIA */
+            : `<button type="button" class="ep-x" data-action="epBorrar" data-slot="${esc(slotId)}" data-id="${esc(f.id)}" aria-label="Delete photo ${i + 1}">✕</button>`}
         </figure>`).join('');
     } catch (err) {
       if (mia !== s.vez || !$(slotId)) return;
@@ -170,7 +179,7 @@
         const up = await sb().storage.from(CARPETA).upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' });
         if (up.error) throw up.error;
         subida = true;
-        const { data, error } = await sb().rpc('admin_foto_agregar', { p_kind: s.kind, p_event_id: s.id, p_path: path, p_width: w, p_height: h });
+        const { data, error } = await sb().rpc(fn('foto_agregar'), { p_kind: s.kind, p_event_id: s.id, p_path: path, p_width: w, p_height: h });
         if (error) throw error;
         if (data && data.error) throw new Error(data.error);
         bien++;
@@ -199,7 +208,7 @@
       if (!si) return false;
     }
     try {
-      const { data, error } = await sb().rpc('admin_foto_borrar', { p_photo_id: Number(id) });
+      const { data, error } = await sb().rpc(fn('foto_borrar'), { p_photo_id: Number(id) });
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
       const { error: e2 } = await sb().storage.from(CARPETA).remove([data.path]);
@@ -236,7 +245,7 @@
   let _vezCuenta = 0;
 
   async function contar() {
-    if (!sb()) return;
+    if (!sb() || esCoach()) return;   // 163: los pedidos son sólo de ella
     const mia = ++_vezCuenta;
     let n = 0;
     try {
