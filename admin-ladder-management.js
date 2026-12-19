@@ -408,27 +408,59 @@
     const searchEl = document.getElementById('lp-search');
     // Reset gender filter to 'all' on open
     AdminState.lpGenderFilter = 'all';
-    ['all','male','female'].forEach(g => {
+    pintarFiltroGenero('all');
+    /* 165: la búsqueda la atiende app.js (evento "input" → lpApplyFilters),
+       que tiene en cuenta también el filtro por género. */
+    if (searchEl) searchEl.value = '';
+    await refreshLadderPlayersModal();
+  };
+
+  /* ─── 165: FILTRO POR GÉNERO (All / Male / Female) ─────────────────
+     Vivía sólo en admin-ftc-teams.js, que el panel no cargaba: los
+     botones daban error. Ahora el filtro y la búsqueda van juntos:
+     se ven las filas que coinciden con el nombre Y con el género. */
+  const pintarFiltroGenero = (gender) => {
+    ['all', 'male', 'female'].forEach((g) => {
       const btn = document.getElementById(`lp-filter-${g}`);
       if (!btn) return;
-      const active = g === 'all';
+      const active = g === gender;
       btn.style.background  = active ? 'var(--blue)' : 'white';
-      btn.style.borderColor = active ? 'var(--blue)' : '#e0e7f5';
-      btn.style.color       = active ? 'white'   : 'var(--text-muted)';
+      btn.style.borderColor = active ? 'var(--blue)' : 'var(--divider-color)';
+      btn.style.color       = active ? 'white' : 'var(--text-muted)';
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
-    if (searchEl) {
-      searchEl.value = '';
-      if (!searchEl._lpWired) {
-        searchEl._lpWired = true;
-        searchEl.addEventListener('input', () => {
-          const q = searchEl.value.toLowerCase();
-          document.querySelectorAll('.lp-player-row-new').forEach(row => {
-            row.style.display = row.dataset.name.includes(q) ? '' : 'none';
-          });
-        });
-      }
+  };
+
+  /* 165: "Select All" sólo toca las filas que se ven. Con el filtro en
+     "Female", quitar la marca a todos no debe sacar de la escalera a los
+     hombres que están escondidos. Sin filtro se ven todas: igual que antes. */
+  const filasVisibles = () => [...document.querySelectorAll('#lp-enrolled .lp-player-row-new')]
+    .filter((row) => row.style.display !== 'none');
+
+  const CHECK_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+  window.lpApplyFilters = () => {
+    const q = (document.getElementById('lp-search')?.value || '').trim().toLowerCase();
+    const g = AdminState.lpGenderFilter || 'all';
+    document.querySelectorAll('#lp-enrolled .lp-player-row-new').forEach((row) => {
+      const nameMatch   = (row.dataset.name || '').includes(q);
+      const genderMatch = g === 'all' || row.dataset.gender === g;
+      row.style.display = (nameMatch && genderMatch) ? '' : 'none';
+    });
+    // La casilla "Select All" refleja sólo a los que se ven
+    const box = document.getElementById('lp-cb-all-box');
+    if (box) {
+      const vis = filasVisibles();
+      const todos = vis.length > 0 && vis.every((r) => r.classList.contains('lp-selected'));
+      box.classList.toggle('lp-cb-checked', todos);
+      box.innerHTML = todos ? CHECK_SVG : '';
     }
-    await refreshLadderPlayersModal();
+  };
+
+  window.lpGenderFilter = (gender) => {
+    AdminState.lpGenderFilter = ['male', 'female'].includes(gender) ? gender : 'all';
+    pintarFiltroGenero(AdminState.lpGenderFilter);
+    window.lpApplyFilters();
   };
 
   // Avatar color from name
@@ -519,6 +551,7 @@
     }).join('');
 
     listEl.innerHTML = headerHtml + rowsHtml;
+    window.lpApplyFilters();   // 165: la búsqueda y el género siguen puestos al redibujar
   };
 
   // Toggle single row on click (but not if clicking seg button)
@@ -574,7 +607,7 @@
       // Deselect all
       boxEl.classList.remove('lp-cb-checked');
       boxEl.innerHTML = '';
-      document.querySelectorAll('.lp-player-row-new').forEach(row => {
+      filasVisibles().forEach(row => {
         row.classList.remove('lp-selected');
         const cb = row.querySelector('.lp-cb-box');
         if (cb) { cb.classList.remove('lp-cb-checked'); cb.innerHTML = ''; }
@@ -587,7 +620,7 @@
       // Select all
       boxEl.classList.add('lp-cb-checked');
       boxEl.innerHTML = checkSVG;
-      document.querySelectorAll('.lp-player-row-new').forEach(row => {
+      filasVisibles().forEach(row => {
         const pid = row.dataset.pid;
         if (!row.classList.contains('lp-selected')) {
           row.classList.add('lp-selected');
