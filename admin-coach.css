@@ -339,3 +339,16 @@
 /* 163: fotos de sus eventos. Read-only las ve, sin subir ni borrar. */
 .coach-solo-lectura .ep-drop,
 .coach-solo-lectura .ep-x { display: none !important; }
+
+/* 164: nombre de cada dispositivo ("Rename"). */
+.seg-dato { flex: 1; min-width: 0; }
+.seg-nombre { overflow-wrap: anywhere; }
+.seg-botones { display: flex; gap: 6px; flex-shrink: 0; }
+#seg-modal .seg-renombrar { display: flex; flex-direction: row; align-items: center; gap: 6px; margin-top: 8px; }
+#seg-modal .seg-renombrar[hidden] { display: none; }
+#seg-modal .seg-renombrar input {
+  flex: 1 1 auto; width: auto; min-width: 0; height: 32px; margin: 0; font-size: 13px; padding: 4px 8px;
+  border: 1px solid var(--border-color, #E5E7EB); border-radius: var(--radius-small, 8px);
+}
+#seg-modal .seg-renombrar .btn { flex: 0 0 auto; width: auto; margin: 0; }
+.seg-editando .seg-botones { display: none; }

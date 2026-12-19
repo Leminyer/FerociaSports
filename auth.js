@@ -587,7 +587,10 @@
         <img class="auth-scr-qr" id="auth-2fa-qr" alt="QR code to scan with your authenticator app">
         <p class="auth-scr-hint auth-scr-centro">Can't scan it? Type this key instead:<br><code class="auth-scr-clave">${escTexto(clave)}</code></p>
         <ol class="auth-scr-pasos" start="3"><li>Type the 6-digit code the app shows.</li></ol>
-        <form id="auth-2fa-form" novalidate>${CODIGO_HTML}
+        <form id="auth-2fa-form" novalidate>
+          <label class="auth-scr-label" for="auth-2fa-nombre">Name this device (optional)</label>
+          <input type="text" id="auth-2fa-nombre" class="auth-scr-input" maxlength="30" autocomplete="off" placeholder="e.g. iPhone, iPad, PC">
+          ${CODIGO_HTML}
           <button type="submit" class="auth-scr-btn" id="auth-2fa-btn">Verify and turn on</button>
         </form>
         ${salida}
@@ -607,6 +610,21 @@
         return !e2;
       }).then(() => resolve(true));
     });
+    // 164: el nombre que se le puso ("iPhone", "iPad"…). Si no se puede
+    // guardar (o el SQL 164 no está), sale como "Device N" y se puede
+    // poner después con "Rename".
+    const nombreVisible = resultado ? String(el.querySelector('#auth-2fa-nombre')?.value || '').trim() : '';
+    if (nombreVisible) {
+      // Como mucho 3 segundos: el dispositivo ya funciona; el nombre se
+      // puede poner después con "Rename".
+      const guardar = (async () => {
+        try {
+          const { error: e3 } = await sb.rpc('dispositivo_nombrar', { p_factor_id: factorId, p_nombre: nombreVisible });
+          if (e3 && e3.code !== 'PGRST202') console.error('[Ferocia auth] device name not saved:', e3);
+        } catch (e) { console.error('[Ferocia auth] device name not saved:', e); }
+      })();
+      await Promise.race([guardar, new Promise((r) => setTimeout(r, 3000))]);
+    }
     hideCoachScreen();
     return resultado;
   }
