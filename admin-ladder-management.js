@@ -412,7 +412,36 @@
     /* 165: la búsqueda la atiende app.js (evento "input" → lpApplyFilters),
        que tiene en cuenta también el filtro por género. */
     if (searchEl) searchEl.value = '';
-    await refreshLadderPlayersModal();
+    /* 166: nunca mostrar (ni guardar) la lista de la escalera anterior.
+       Se vacía, Save queda bloqueado y sólo vale la carga de ESTA apertura. */
+    const turno = ++lpTurno;
+    lpListaLista(false);
+    const listEl = document.getElementById('lp-enrolled');
+    if (listEl) {
+      listEl.innerHTML = '<div class="loading">Loading...</div>';
+      delete listEl.dataset.enrolledIds;
+      delete listEl.dataset.ladderId;
+    }
+    const summaryEl = document.getElementById('lp-summary-text');
+    if (summaryEl) summaryEl.textContent = 'Loading...';
+    try {
+      await refreshLadderPlayersModal(turno);
+    } catch (e) {
+      if (turno !== lpTurno) return;
+      if (listEl) listEl.innerHTML = '<div class="empty">Could not load the players. Close and try again.</div>';
+      if (summaryEl) summaryEl.textContent = '—';
+      toast(`Error: ${e.message}`, true);
+    }
+  };
+
+  /* 166: turno de carga y botón Save. */
+  let lpTurno = 0;
+  const lpListaLista = (lista) => {
+    const btn = document.getElementById('lp-save-btn');
+    if (!btn) return;
+    btn.disabled = !lista;
+    btn.style.opacity = lista ? '' : '0.5';
+    btn.style.cursor  = lista ? '' : 'not-allowed';
   };
 
   /* ─── 165: FILTRO POR GÉNERO (All / Male / Female) ─────────────────
@@ -471,10 +500,11 @@
     return colors[Math.abs(h) % colors.length];
   };
 
-  const refreshLadderPlayersModal = async () => {
+  const refreshLadderPlayersModal = async (turno = lpTurno) => {
+    const ladderId = AdminState.modalLadderId;
     const [allP, enrolled] = await Promise.all([
       (window.CoachMode ? window.CoachMode.jugadores('first_name') : api('players?select=*&order=first_name')),   // 160: el coach, sólo los suyos
-      api(`ladder_players?select=ladder_id,player_id,status&ladder_id=eq.${AdminState.modalLadderId}`),
+      api(`ladder_players?select=ladder_id,player_id,status&ladder_id=eq.${ladderId}`),
     ]);
     AdminState.allPlayers = allP;
     const enrolledIds  = enrolled.map((r) => Number(r.player_id));
@@ -495,8 +525,11 @@
       flaggedIds = new Set((data || []).filter((r) => r.has_any_flag).map((r) => r.player_id));
     } catch (e) { console.warn('[note alerts] bulk fetch failed:', e.message); }
 
+    // 166: si mientras cargaba se abrió otra escalera, esta respuesta ya no vale
+    if (turno !== lpTurno || ladderId !== AdminState.modalLadderId) return;
     const listEl = document.getElementById('lp-enrolled');
     listEl.dataset.enrolledIds = enrolledIds.join(',');
+    listEl.dataset.ladderId = String(ladderId);
 
     // Update summary pill
     const summaryEl = document.getElementById('lp-summary-text');
@@ -552,6 +585,7 @@
 
     listEl.innerHTML = headerHtml + rowsHtml;
     window.lpApplyFilters();   // 165: la búsqueda y el género siguen puestos al redibujar
+    lpListaLista(true);        // 166: ya se puede guardar
   };
 
   // Toggle single row on click (but not if clicking seg button)
@@ -655,6 +689,13 @@
 
   const lpSaveChanges = async () => {
     const listEl = document.getElementById('lp-enrolled');
+    // 166: sólo se guarda la lista que es de ESTA escalera y ya terminó de cargar
+    if (!listEl || listEl.dataset.ladderId !== String(AdminState.modalLadderId)) {
+      toast('The player list is still loading. Try again in a moment.', true);
+      return;
+    }
+    const lid = parseInt(AdminState.modalLadderId, 10);   // 166: la misma escalera hasta el final
+    const turnoSave = lpTurno;                              // 166: para saber si se abrió otra vez
     const prevEnrolledIds = (listEl.dataset.enrolledIds || '')
       .split(',').filter(Boolean).map(Number);
 
@@ -680,18 +721,23 @@
     if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = 'Saving...'; }
 
     // Helper: read seg pill status from row
-    const getSegStatus = (pid) => {
+    const leerSeg = (pid) => {
       const row = document.querySelector(`.lp-player-row-new[data-pid="${pid}"]`);
       if (!row) return 'active';
       return row.querySelector('.lp-seg-btn.lp-seg-sub') ? 'sub' : 'active';
     };
+    /* 166: Active/Sub se leen TODOS ahora, antes de esperar a la base. Si
+       mientras guarda se cierra y se abre otra vez la ventana, la pantalla
+       cambia; lo que se guarda no. */
+    const estadoDe = new Map(nowCheckedIds.map((pid) => [pid, leerSeg(pid)]));
+    const getSegStatus = (pid) => estadoDe.get(pid) || 'active';
 
     try {
       // 1. Add newly enrolled players with their chosen status
       if (toAdd.length) {
         await api('ladder_players', 'POST',
           toAdd.map(pid => ({
-            ladder_id: parseInt(AdminState.modalLadderId, 10),
+            ladder_id: lid,
             player_id: pid,
             status:    getSegStatus(pid),
           }))
@@ -701,7 +747,7 @@
       // 2. Remove de-enrolled players
       if (toRemove.length) {
         await api(
-          `ladder_players?ladder_id=eq.${AdminState.modalLadderId}&player_id=in.(${toRemove.join(',')})`,
+          `ladder_players?ladder_id=eq.${lid}&player_id=in.(${toRemove.join(',')})`,
           'DELETE'
         );
       }
@@ -714,7 +760,7 @@
       }));
       for (const { pid, status } of statusUpdates) {
         await api(
-          `ladder_players?ladder_id=eq.${AdminState.modalLadderId}&player_id=eq.${pid}`,
+          `ladder_players?ladder_id=eq.${lid}&player_id=eq.${pid}`,
           'PATCH',
           { status }
         );
@@ -726,11 +772,16 @@
         : 'Participant statuses saved successfully.'
       );
       await window.loadLadderPlayers();
-      closeLpModal();
+      // 166: si mientras guardaba se abrió la ventana otra vez, no cerrarla
+      if (turnoSave === lpTurno) closeLpModal();
     } catch (e) {
       toast(`Error: ${e.message}`, true);
     } finally {
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origHTML; }
+      if (saveBtn) {
+        saveBtn.innerHTML = origHTML;
+        // 166: si la ventana se volvió a abrir, el botón lo maneja esa carga
+        if (turnoSave === lpTurno) saveBtn.disabled = false;
+      }
     }
   };
 
