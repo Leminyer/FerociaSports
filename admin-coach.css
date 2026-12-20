@@ -375,3 +375,18 @@
 .cobro-estado-off { color: #8a4b00; }
 .cobro-precio { font-size: 13px; font-weight: 700; margin: 10px 0 0; }
 .cch-cobro-alerta { font-weight: 700; color: var(--danger, #b42318); }
+
+/* 168: la ventana de coach más ancha y las dos columnas siempre iguales
+   (un desplegable con un texto largo ya no ensancha su columna). */
+#cch-modal .modal.coach-modal { max-width: 640px; }
+@media (min-width: 601px) {
+  #cch-form .form-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+#cch-form .form-group { min-width: 0; }
+#cch-form input, #cch-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+.cch-precio-fijo {
+  margin: 0; min-height: 38px; display: flex; align-items: center; font-size: 14px; font-weight: 700;
+  padding: 0 12px; border-radius: 8px; background: var(--blue-pale, #eef3ff); color: var(--text, #1a1a1a);
+}
+.cch-precio-fijo.cch-precio-falta { font-weight: 500; font-size: 13px; color: var(--text-muted); }
+.cch-precio-fijo[hidden], #cch-form input[hidden], #cch-form .form-group[hidden] { display: none !important; }

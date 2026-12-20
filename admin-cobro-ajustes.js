@@ -142,5 +142,10 @@
     $('cobro-aj-form') && $('cobro-aj-form').addEventListener('submit', guardar);
   });
 
-  window.CobroAjustes = { cargar };
+  // 168: el precio comprobado, para enseñarlo en el formulario del coach.
+  const precio = () => (k && k.price_amount != null
+    ? { texto: `${dinero(k.price_amount, k.price_currency)} / ${k.price_interval || 'month'}`, prueba: k.price_livemode === false }
+    : null);
+
+  window.CobroAjustes = { cargar, precio };
 })();

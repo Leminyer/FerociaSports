@@ -170,6 +170,38 @@
     }
   }
 
+  /* 168: el precio según Billing.
+       Stripe → el precio comprobado en "Online billing" (sin escribir nada).
+       Manual (o sin el SQL 167) → el campo, para anotar lo que cobras tú.
+       Free → nada. */
+  let precioPedido = false;
+  function modoElegido() {
+    return cobro && !$('cch-cobro-grupo').hidden ? $('cch-cobro').value : null;
+  }
+  function pintarPrecio() {
+    const modo = modoElegido();
+    const grupo = $('cch-precio-grupo');
+    const campo = $('cch-precio');
+    const fijo = $('cch-precio-fijo');
+    const etiqueta = $('cch-precio-etiqueta');
+    grupo.hidden = modo === 'free';
+    campo.hidden = modo === 'stripe';
+    fijo.hidden = modo !== 'stripe';
+    etiqueta.textContent = modo === 'manual' ? 'Monthly price you charge (USD)' : modo === 'stripe' ? 'Price' : 'Monthly price (USD)';
+    if (modo === 'stripe') etiqueta.removeAttribute('for'); else etiqueta.setAttribute('for', 'cch-precio');
+    if (modo === 'stripe') {
+      const p = window.CobroAjustes?.precio?.();
+      fijo.classList.toggle('cch-precio-falta', !p);
+      fijo.textContent = p ? `${p.texto} (Stripe)${p.prueba ? ' · test mode' : ''}`
+                           : 'Set the price in "Online billing (Stripe)" below';
+      // Si la caja de abajo todavía no había cargado, se vuelve a mirar una vez.
+      if (!p && !precioPedido && window.CobroAjustes?.cargar) {
+        precioPedido = true;
+        Promise.resolve(window.CobroAjustes.cargar()).then(() => { precioPedido = false; if (window.CobroAjustes.precio()) pintarPrecio(); });
+      }
+    }
+  }
+
   /* ─── Crear / editar ─────────────────────────────────────── */
   function abrir(c) {
     // 163: los avisos del coach (sólo con el SQL 163).
@@ -182,6 +214,7 @@
     // Un coach sin fila de cobro (no debería pasar): no se enseña ni se guarda.
     $('cch-cobro-grupo').hidden = !cobro || (!!c && !b);
     $('cch-cobro').value = b ? b.billing_mode : 'stripe';
+    pintarPrecio();
     $('cch-titulo').textContent = c ? `Edit ${c.full_name}` : 'New coach';
     $('cch-id').value = c ? String(c.id) : '';
     $('cch-nombre').value = c ? (c.full_name || '') : '';
@@ -208,7 +241,9 @@
       phone: $('cch-tel').value.trim(),
       default_location: $('cch-sede').value.trim(),
       status: $('cch-estado').value,
-      monthly_price: $('cch-precio').value.trim(),
+      // 168: el precio a mano sólo se guarda si se ve el campo (Manual, o
+      // sin el cobro de Stripe). Si no, se deja el que hubiera.
+      ...($('cch-precio').hidden || $('cch-precio-grupo').hidden ? {} : { monthly_price: $('cch-precio').value.trim() }),
       notes: $('cch-notas').value.trim(),
     };
     if (!nombre) { mostrarError('cch-error', ERRORES.invalid_data); return; }
@@ -395,6 +430,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     $('cch-form') && $('cch-form').addEventListener('submit', guardar);
+    $('cch-cobro') && $('cch-cobro').addEventListener('change', pintarPrecio);   // 168
     $('cch-inv-form') && $('cch-inv-form').addEventListener('submit', invitar);
     $('cch-as-tipo') && $('cch-as-tipo').addEventListener('change', cargarAsignar);
   });
