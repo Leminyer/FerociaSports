@@ -125,8 +125,13 @@
   }
 
   function avisoSoloLectura() {
+    // 167: si es Read-only porque la suscripción no está al día, otro aviso.
+    const c = yo();
+    const porCobro = soloLectura() && !!(c && c.motivo === 'billing');
     const aviso = $('coach-aviso-lectura');
-    if (aviso) aviso.hidden = !soloLectura();
+    if (aviso) aviso.hidden = !soloLectura() || porCobro;
+    const cobro = $('coach-aviso-cobro');
+    if (cobro) cobro.hidden = !porCobro;
   }
 
   function montar() {
@@ -154,6 +159,7 @@
     pintarTorneos(tor.status === 'fulfilled' ? tor.value : null);
     pintarPedidos($('coach-home-pedidos'), ped.status === 'fulfilled' ? ped.value : null);
     window.CoachAvisos?.inicio?.();   // 163: sus correos del mes
+    window.CoachCobro?.inicio?.();    // 167: su suscripción
   }
 
   function pintarEscaleras(lista) {

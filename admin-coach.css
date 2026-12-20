@@ -352,3 +352,26 @@
 }
 #seg-modal .seg-renombrar .btn { flex: 0 0 auto; width: auto; margin: 0; }
 .seg-editando .seg-botones { display: none; }
+
+/* 167: cobro de los coaches con Stripe. */
+.coach-aviso-boton { margin-left: 10px; vertical-align: middle; }
+.form-group[hidden] { display: none !important; }
+.cobro-linea { font-size: 13px; margin: 0 0 8px; line-height: 1.45; }
+.cobro-linea strong { font-weight: 800; }
+.cobro-pagado { color: #138a6c; font-weight: 800; }
+.cobro-problema { color: var(--danger, #b42318); font-weight: 700; }
+.cobro-prueba {
+  display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px;
+  border-radius: 999px; padding: 2px 8px; background: #fff4e5; color: #8a4b00; margin-left: 6px;
+}
+.cobro-casilla {
+  display: flex; align-items: flex-start; gap: 8px; font-size: 13px; margin: 8px 0 12px; line-height: 1.4; cursor: pointer;
+  text-transform: none; letter-spacing: normal; font-weight: 500; color: inherit;
+}
+.cobro-casilla input { margin-top: 2px; flex-shrink: 0; }
+.cobro-botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.cobro-estado { font-size: 13px; font-weight: 700; margin: 0 0 12px; }
+.cobro-estado-on { color: #138a6c; }
+.cobro-estado-off { color: #8a4b00; }
+.cobro-precio { font-size: 13px; font-weight: 700; margin: 10px 0 0; }
+.cch-cobro-alerta { font-weight: 700; color: var(--danger, #b42318); }

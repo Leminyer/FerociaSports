@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
 <!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
-<link rel="stylesheet" href="admin-coach.css?v=20261219b">
+<link rel="stylesheet" href="admin-coach.css?v=20261219e">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
@@ -253,6 +253,11 @@
 <div class="coach-aviso" id="coach-aviso-lectura" hidden>
   Read-only access: you can see your ladders, tournaments and players, but you can't make changes. Contact FEROCIA if you think this is a mistake.
 </div>
+<!-- 167: Read-only porque la suscripción no está al día (admin-coach-cobro.js). -->
+<div class="coach-aviso" id="coach-aviso-cobro" hidden>
+  Your subscription isn't active, so your account is read-only. Nothing was deleted.
+  <button type="button" class="btn btn-outline btn-sm coach-aviso-boton" data-action="coachIrCobro">Go to My subscription</button>
+</div>
 
 <main>
 
@@ -278,6 +283,26 @@
       </div>
       <div class="coach-error" id="cch-as-msg" role="status" hidden></div>
     </section>
+    <!-- 167: cobro en línea con Stripe (admin-cobro-ajustes.js). -->
+    <section class="coach-tarjeta coach-mt" id="cobro-ajustes" hidden>
+      <h2 class="coach-tarjeta-titulo">Online billing (Stripe)</h2>
+      <p class="coach-nota">Coaches with Billing set to "Stripe" pay here each month. If a payment fails or they cancel, their account becomes read-only right away, and it turns back on by itself when they pay. Nothing is ever deleted.</p>
+      <p class="cobro-estado" id="cobro-aj-estado"></p>
+      <form id="cobro-aj-form" novalidate>
+        <div class="form-row">
+          <div class="form-group"><label for="cobro-aj-precio">Stripe price ID</label><input type="text" id="cobro-aj-precio" maxlength="80" placeholder="price_…" autocomplete="off" spellcheck="false"></div>
+          <div class="form-group"><label>Checked price</label><p class="cobro-precio" id="cobro-aj-importe">—</p></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="cobro-aj-url">Coach Agreement link</label><input type="url" id="cobro-aj-url" maxlength="300" placeholder="https://ferociasports.com/coach-agreement.html"></div>
+          <div class="form-group"><label for="cobro-aj-version">Agreement version</label><input type="text" id="cobro-aj-version" maxlength="40" placeholder="2027-01"></div>
+        </div>
+        <label class="cobro-casilla"><input type="checkbox" id="cobro-aj-impuesto"> Charge sales tax with Stripe Tax <span class="du-opcional">(only after your accountant confirms, and after setting up Stripe Tax)</span></label>
+        <label class="cobro-casilla"><input type="checkbox" id="cobro-aj-abierto"> Coaches can pay online</label>
+        <div class="coach-error" id="cobro-aj-msg" role="status" hidden></div>
+        <div class="coach-pie"><button type="submit" class="btn btn-primary btn-sm" id="cobro-aj-btn">Save and check price</button></div>
+      </form>
+    </section>
   </div>
 
   <!-- 160: inicio del coach (admin-coach.js). -->
@@ -287,6 +312,11 @@
       <p class="coach-sub">Your ladders, tournaments and players at FEROCIA.</p>
     </div>
     <div class="coach-rejilla">
+      <!-- 167: su suscripción (admin-coach-cobro.js). -->
+      <section class="coach-tarjeta" id="coach-home-cobro" hidden>
+        <h2 class="coach-tarjeta-titulo">My subscription</h2>
+        <div id="coach-cobro"><div class="coach-vacio">Loading…</div></div>
+      </section>
       <section class="coach-tarjeta">
         <h2 class="coach-tarjeta-titulo">My ladders</h2>
         <div id="coach-home-escaleras"><div class="coach-vacio">Loading…</div></div>
@@ -2902,6 +2932,9 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label for="cch-precio">Monthly price (USD)</label><input type="number" id="cch-precio" min="0" step="0.01"></div>
+        <!-- 167: cómo paga (admin-coaches.js). -->
+        <div class="form-group" id="cch-cobro-grupo" hidden><label for="cch-cobro">Billing</label>
+          <select id="cch-cobro"><option value="stripe">Stripe (pays online)</option><option value="manual">Manual (you bill them)</option><option value="free">Free</option></select></div>
       </div>
       <!-- 163: avisos del coach a sus jugadores (admin-coaches.js). -->
       <div class="form-row" id="cch-avisos-fila" hidden>
@@ -3755,9 +3788,11 @@
      ficha del jugador, y cargado antes que los dos. -->
 <script src="source-labels.js?v=20260928b"></script>
 <script src="admin-state.js?v=20261127b"></script>
-<script src="admin-coach.js?v=20261219a"></script>
+<script src="admin-coach.js?v=20261219e"></script>
 <script src="admin-coach-avisos.js?v=20261219a"></script>
-<script src="admin-coaches.js?v=20261219a"></script>
+<script src="admin-coach-cobro.js?v=20261219e"></script>
+<script src="admin-coaches.js?v=20261219e"></script>
+<script src="admin-cobro-ajustes.js?v=20261219e"></script>
 <script src="admin-seguridad.js?v=20261219b"></script>
 <script src="admin-incident-reports.js?v=20261110a"></script>
 <script src="admin-ladder-selector.js?v=20261217a"></script>

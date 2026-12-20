@@ -52,6 +52,9 @@
   /* 163: coach_id -> { emails_enabled, monthly_email_cap, used_this_month }.
      null = el SQL 163 no está (no se enseña nada de los avisos). */
   let avisos = null;
+  /* 167: coach_id -> { billing_mode, effective_status, sub_status, … }.
+     null = el SQL 167 no está (no se enseña nada del cobro). */
+  let cobro = null;
 
   async function cargar() {
     const caja = $('cch-lista');
@@ -74,6 +77,13 @@
       const filas = await rpc('admin_coaches_avisos');
       avisos = new Map((filas || []).map((f) => [Number(f.coach_id), f]));
     } catch (_) { /* SQL 163 sin instalar */ }
+    // 167: el cobro de cada coach.
+    cobro = null;
+    try {
+      const filas = await rpc('admin_coaches_cobro');
+      cobro = new Map((filas || []).map((f) => [Number(f.coach_id), f]));
+    } catch (_) { /* SQL 167 sin instalar */ }
+    window.CobroAjustes?.cargar?.();
     pintar();
     cargarAsignar();
   }
@@ -92,11 +102,12 @@
             c.login_email && con2fa.has(c.id) ? `<span class="cch-2fa${con2fa.get(c.id) ? ' cch-2fa-on' : ''}">${con2fa.get(c.id) ? '2FA on' : '2FA off'}</span>` : ''}</div>
           <div class="coach-fila-dato">${c.login_email ? 'Login: ' + esc(c.login_email) : 'No login yet'}${c.default_location ? ' · ' + esc(c.default_location) : ''}</div>
         </div>
-        <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players${textoAvisos(c.id)}</div>
-        <span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>
+        <div class="coach-fila-dato">${Number(c.ladders) || 0} ladders · ${Number(c.tournaments) || 0} tournaments · ${Number(c.players) || 0} players${textoAvisos(c.id)}${textoCobro(c.id)}</div>
+        ${insigniaEstado(c)}
         <div class="cch-botones">
           ${c.login_email ? '' : `<button type="button" class="btn btn-teal btn-sm" data-action="cchInvitar" data-id="${c.id}">Invite</button>`}
           ${con2fa.get(c.id) ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchReset2fa" data-id="${c.id}">Reset 2FA</button>` : ''}
+          ${cobro && cobro.get(c.id) && cobro.get(c.id).billing_mode === 'stripe' && cobro.get(c.id).has_customer ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchCobroRevisar" data-id="${c.id}">Check Stripe</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-action="cchEditar" data-id="${c.id}">Edit</button>
         </div>
       </div>`).join('');
@@ -110,6 +121,55 @@
     return ` · Emails ${Number(a.used_this_month) || 0} of ${Number(a.monthly_email_cap) || 0} this month`;
   }
 
+  /* 167: " · Paid · next Jan 19", " · Payment failed", " · Billing: Free"… */
+  const fechaCorta = (d) => {
+    try { return new Date(d).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' }); }
+    catch (_) { return ''; }
+  };
+  function textoCobro(id) {
+    const b = cobro && cobro.get(Number(id));
+    if (!b) return '';
+    if (b.billing_mode === 'free' || b.billing_mode === 'manual') {
+      // Un coach que pasó a Free/Manual con la suscripción de Stripe viva sigue pagando.
+      const viva = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(b.sub_status);
+      return ` · Billing: ${b.billing_mode === 'free' ? 'Free' : 'Manual'}`
+        + (viva ? ' · <span class="cch-cobro-alerta">Stripe subscription still running: cancel it in Stripe</span>' : '');
+    }
+    const prueba = b.livemode === false ? ' (test)' : '';
+    const fin = b.current_period_end ? fechaCorta(b.current_period_end) : '';
+    let t;
+    if (b.sub_status === 'active' || b.sub_status === 'trialing') {
+      t = b.cancel_at_period_end ? `Paid · ends ${fin}` : `Paid${fin ? ' · next ' + fin : ''}`;
+    } else if (b.sub_status === 'past_due' || b.sub_status === 'unpaid') t = '<span class="cch-avisos-off">Payment failed</span>';
+    else if (b.sub_status === 'canceled') t = '<span class="cch-avisos-off">Subscription ended</span>';
+    else if (b.sub_status === 'incomplete' || b.sub_status === 'incomplete_expired') t = '<span class="cch-avisos-off">Payment not finished</span>';
+    else if (b.sub_status === 'paused') t = '<span class="cch-avisos-off">Subscription paused</span>';
+    else t = 'Not subscribed yet';
+    const alerta = b.alert === 'duplicate_subscription'
+      ? ' · <span class="cch-cobro-alerta">Two subscriptions in Stripe: cancel one</span>' : '';
+    return ` · Stripe: ${t}${prueba}${alerta}`;
+  }
+
+  /* El estado que ella puso; si es Active pero no pagó, "Read-only (billing)". */
+  function insigniaEstado(c) {
+    const b = cobro && cobro.get(Number(c.id));
+    if (c.status === 'active' && b && b.effective_status === 'read_only') {
+      return '<span class="coach-estado coach-estado-read_only">Read-only (billing)</span>';
+    }
+    return `<span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>`;
+  }
+
+  async function revisarCobro(c) {
+    try {
+      const r = await llamarFuncion('coach-billing', { action: 'admin_sync', coach_id: c.id });
+      if (!r.ok) { toast(r.datos.error === 'no_customer' ? 'This coach has not started a subscription yet.' : "Couldn't reach Stripe. Please try again.", true); return; }
+      toast('Updated from Stripe');
+      cargar();
+    } catch (e) {
+      toast('Could not reach the server. Please try again.', true);
+    }
+  }
+
   /* ─── Crear / editar ─────────────────────────────────────── */
   function abrir(c) {
     // 163: los avisos del coach (sólo con el SQL 163).
@@ -117,6 +177,11 @@
     $('cch-avisos-fila').hidden = !avisos;
     $('cch-avisos').value = a && a.emails_enabled === false ? 'off' : 'on';
     $('cch-tope').value = a ? String(a.monthly_email_cap) : '300';
+    // 167: cómo paga (un coach nuevo: Stripe).
+    const b = c && cobro ? cobro.get(Number(c.id)) : null;
+    // Un coach sin fila de cobro (no debería pasar): no se enseña ni se guarda.
+    $('cch-cobro-grupo').hidden = !cobro || (!!c && !b);
+    $('cch-cobro').value = b ? b.billing_mode : 'stripe';
     $('cch-titulo').textContent = c ? `Edit ${c.full_name}` : 'New coach';
     $('cch-id').value = c ? String(c.id) : '';
     $('cch-nombre').value = c ? (c.full_name || '') : '';
@@ -165,6 +230,22 @@
             await rpc('admin_coach_avisos_guardar', { p_coach_id: cid, p_enabled: on, p_cap: tope });
           } catch (e) {
             mostrarError('cch-error', 'The coach was saved, but the email settings were not. Please try again.');
+            cargar();
+            return;
+          }
+        }
+      }
+      if (cobro && !$('cch-cobro-grupo').hidden) {
+        const cid = Number(id || r.id);
+        const b = cobro.get(cid);
+        const modo = $('cch-cobro').value;
+        // Existente: sólo si cambió. Nuevo: la base ya lo deja en Stripe.
+        if ((id && b && b.billing_mode !== modo) || (!id && modo !== 'stripe')) {
+          try {
+            const rm = await rpc('admin_coach_cobro_modo', { p_coach_id: cid, p_mode: modo });
+            if (!rm || !rm.ok) throw new Error((rm && rm.error) || 'x');
+          } catch (e) {
+            mostrarError('cch-error', 'The coach was saved, but the billing setting was not. Please try again.');
             cargar();
             return;
           }
@@ -307,6 +388,7 @@
     cchCerrarInv: () => $('cch-inv-modal').classList.remove('open'),
     cchAsignar: asignar,
     cchReset2fa: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) reset2fa(c); },
+    cchCobroRevisar: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) return revisarCobro(c); },
   });
 
   window.AdminPageLoaders.coaches = cargar;
