@@ -390,3 +390,7 @@
 }
 .cch-precio-fijo.cch-precio-falta { font-weight: 500; font-size: 13px; color: var(--text-muted); }
 .cch-precio-fijo[hidden], #cch-form input[hidden], #cch-form .form-group[hidden] { display: none !important; }
+
+/* 169: "Pending payment" (naranja) y el nombre en la ventana del pago. */
+.coach-estado-pendiente { background: #fff4e5; color: #8a4b00; }
+#cch-estado-grupo[hidden] { display: none !important; }

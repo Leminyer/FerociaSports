@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="admin-lessons.css?v=20261112a">
 <link rel="stylesheet" href="admin-event-photos.css?v=20261124a">
 <!-- 160: panel del coach y pantalla "Coaches" (admin-coach.js, admin-coaches.js). -->
-<link rel="stylesheet" href="admin-coach.css?v=20261219f">
+<link rel="stylesheet" href="admin-coach.css?v=20261220a">
 
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="config.js?v=20260929j"></script>
@@ -255,7 +255,7 @@
 </div>
 <!-- 167: Read-only porque la suscripción no está al día (admin-coach-cobro.js). -->
 <div class="coach-aviso" id="coach-aviso-cobro" hidden>
-  Your subscription isn't active, so your account is read-only. Nothing was deleted.
+  Your account is pending payment, so it's read-only for now. Nothing was deleted.
   <button type="button" class="btn btn-outline btn-sm coach-aviso-boton" data-action="coachIrCobro">Go to My subscription</button>
 </div>
 
@@ -2927,7 +2927,8 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label for="cch-sede">Venue <span class="du-opcional">(default for new events)</span></label><input type="text" id="cch-sede" maxlength="120"></div>
-        <div class="form-group"><label for="cch-estado">Status</label>
+        <!-- 169: sólo en Edit. Un coach nuevo nace según su Billing (Pending payment / Active). -->
+        <div class="form-group" id="cch-estado-grupo"><label for="cch-estado">Status</label>
           <select id="cch-estado"><option value="active">Active</option><option value="read_only">Read-only (can view, cannot change)</option><option value="paused">Paused (cannot sign in)</option></select></div>
       </div>
       <div class="form-row">
@@ -2962,6 +2963,21 @@
       <div class="form-group"><label for="cch-inv-email">Login email</label><input type="email" id="cch-inv-email" maxlength="120" required></div>
       <div class="coach-error" id="cch-inv-msg" role="status" hidden></div>
       <div class="coach-pie"><button type="submit" class="btn btn-primary" id="cch-inv-btn">Send invite</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- 169: ella marca un pago manual (admin-coaches.js). -->
+<div class="modal-bg" id="cch-pago-modal">
+  <div class="modal coach-modal coach-modal-chico">
+    <button type="button" class="coach-cerrar" data-action="cchCerrarPago" aria-label="Close">✕</button>
+    <div class="modal-title">Payment received · <span id="cch-pago-nombre"></span></div>
+    <p class="coach-nota">The coach stays <strong>Active</strong> through this date (Florida time). The next day the account goes back to <strong>Pending payment</strong> (read-only) until you mark the next payment.</p>
+    <form id="cch-pago-form" novalidate>
+      <input type="hidden" id="cch-pago-id">
+      <div class="form-group"><label for="cch-pago-hasta">Paid through</label><input type="date" id="cch-pago-hasta" required></div>
+      <div class="coach-error" id="cch-pago-msg" role="alert" hidden></div>
+      <div class="coach-pie"><button type="submit" class="btn btn-primary" id="cch-pago-btn">Mark as paid</button></div>
     </form>
   </div>
 </div>
@@ -3792,8 +3808,8 @@
 <script src="admin-state.js?v=20261127b"></script>
 <script src="admin-coach.js?v=20261219e"></script>
 <script src="admin-coach-avisos.js?v=20261219a"></script>
-<script src="admin-coach-cobro.js?v=20261219e"></script>
-<script src="admin-coaches.js?v=20261219f"></script>
+<script src="admin-coach-cobro.js?v=20261220a"></script>
+<script src="admin-coaches.js?v=20261220a"></script>
 <script src="admin-cobro-ajustes.js?v=20261219f"></script>
 <script src="admin-seguridad.js?v=20261219b"></script>
 <script src="admin-incident-reports.js?v=20261110a"></script>

@@ -91,9 +91,15 @@
     tarjeta.hidden = !e;
     if (!e) return;
     if (e.mode === 'free' || e.mode === 'manual') {
+      // 169: Manual → hasta cuándo pagó, o que espera el pago.
+      const manual = e.paid
+        ? `<p class="cobro-linea">${e.status === 'active' ? '<span class="cobro-pagado">Active</span> · ' : ''}Your billing is handled directly with FEROCIA.</p>
+           ${e.manual_paid_until ? `<p class="cobro-linea">Paid through <strong>${esc(fechaLarga(`${e.manual_paid_until}T12:00:00Z`))}</strong>.</p>` : ''}`
+        : `<p class="cobro-linea"><span class="cobro-problema">Pending payment</span></p>
+           <p class="cobro-linea">Your account turns on when FEROCIA receives your payment. Until then it's read-only. Nothing was deleted.</p>`;
       caja.innerHTML = (e.mode === 'free'
         ? '<p class="cobro-linea">Your FEROCIA access is included. No payment needed.</p>'
-        : '<p class="cobro-linea">Your billing is handled directly with FEROCIA.</p>')
+        : manual)
         // Si le quedó una suscripción de Stripe viva, que la pueda cancelar.
         + (e.live_subscription
           ? `<p class="cobro-linea"><span class="cobro-problema">You still have an online subscription.</span> If you don't need it anymore, cancel it in Manage billing.</p>
@@ -123,7 +129,7 @@
     }
     const intro = e.sub_status === 'canceled'
       ? '<p class="cobro-linea"><span class="cobro-problema">Your subscription has ended</span>, so your account is read-only. Nothing was deleted. Subscribe again to keep making changes.</p>'
-      : '<p class="cobro-linea">Subscribe to run your ladders and tournaments at FEROCIA. Until then your account is read-only.</p>';
+      : '<p class="cobro-linea"><span class="cobro-problema">Pending payment</span></p><p class="cobro-linea">Subscribe to run your ladders and tournaments at FEROCIA. Until then your account is read-only.</p>';
     if (!e.open) {
       caja.innerHTML = intro + `<p class="coach-nota">${esc(textoError('billing_not_open'))}</p>`;
       return;

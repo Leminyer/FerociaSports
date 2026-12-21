@@ -108,6 +108,7 @@
           ${c.login_email ? '' : `<button type="button" class="btn btn-teal btn-sm" data-action="cchInvitar" data-id="${c.id}">Invite</button>`}
           ${con2fa.get(c.id) ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchReset2fa" data-id="${c.id}">Reset 2FA</button>` : ''}
           ${cobro && cobro.get(c.id) && cobro.get(c.id).billing_mode === 'stripe' && cobro.get(c.id).has_customer ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchCobroRevisar" data-id="${c.id}">Check Stripe</button>` : ''}
+          ${cobro && cobro.get(c.id) && cobro.get(c.id).billing_mode === 'manual' && 'manual_paid_until' in cobro.get(c.id) ? `<button type="button" class="btn btn-outline btn-sm" data-action="cchPagoManual" data-id="${c.id}">Mark payment received</button>` : ''}
           <button type="button" class="btn btn-outline btn-sm" data-action="cchEditar" data-id="${c.id}">Edit</button>
         </div>
       </div>`).join('');
@@ -132,7 +133,15 @@
     if (b.billing_mode === 'free' || b.billing_mode === 'manual') {
       // Un coach que pasó a Free/Manual con la suscripción de Stripe viva sigue pagando.
       const viva = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(b.sub_status);
-      return ` · Billing: ${b.billing_mode === 'free' ? 'Free' : 'Manual'}`
+      // 169: Manual → hasta cuándo pagó.
+      let pago = '';
+      if (b.billing_mode === 'manual') {
+        const hasta = b.manual_paid_until;
+        if (!hasta) pago = ' · <span class="cch-avisos-off">Not paid yet</span>';
+        else if (hasta >= hoyFlorida()) pago = ` · Paid through ${fechaDia(hasta)}`;
+        else pago = ` · <span class="cch-avisos-off">Payment due (paid through ${fechaDia(hasta)})</span>`;
+      }
+      return ` · Billing: ${b.billing_mode === 'free' ? 'Free' : 'Manual'}${pago}`
         + (viva ? ' · <span class="cch-cobro-alerta">Stripe subscription still running: cancel it in Stripe</span>' : '');
     }
     const prueba = b.livemode === false ? ' (test)' : '';
@@ -154,7 +163,7 @@
   function insigniaEstado(c) {
     const b = cobro && cobro.get(Number(c.id));
     if (c.status === 'active' && b && b.effective_status === 'read_only') {
-      return '<span class="coach-estado coach-estado-read_only">Read-only (billing)</span>';
+      return '<span class="coach-estado coach-estado-pendiente">Pending payment</span>';   // 169
     }
     return `<span class="coach-estado coach-estado-${esc(c.status)}">${esc(ESTADOS[c.status] || c.status)}</span>`;
   }
@@ -168,6 +177,65 @@
     } catch (e) {
       toast('Could not reach the server. Please try again.', true);
     }
+  }
+
+  /* 169: fechas de Florida ("YYYY-MM-DD") y el pago manual. */
+  function hoyFlorida() {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return p;   // en-CA da AAAA-MM-DD
+  }
+  function sumarDias(iso, n) {
+    const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function unMesDespues(iso) {
+    const d = new Date(`${iso}T12:00:00Z`); const dia = d.getUTCDate();
+    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+    const ultimo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(dia, ultimo));
+    return d.toISOString().slice(0, 10);
+  }
+  const fechaDia = (iso) => {
+    try { return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
+    catch (_) { return iso; }
+  };
+  function abrirPago(c) {
+    const b = cobro && cobro.get(Number(c.id));
+    const hoy = hoyFlorida();
+    // Propuesta: UN mes exacto que empieza el día después de lo ya pagado (o
+    // hoy): del 20 dic al 19 ene; del 20 ene al 19 feb.
+    const desde = b && b.manual_paid_until && b.manual_paid_until >= hoy ? sumarDias(b.manual_paid_until, 1) : hoy;
+    $('cch-pago-id').value = String(c.id);
+    $('cch-pago-nombre').textContent = c.public_name || c.full_name || '';
+    const campo = $('cch-pago-hasta');
+    campo.min = hoy; campo.max = sumarDias(hoy, 400);
+    let propuesta = sumarDias(unMesDespues(desde), -1);
+    if (propuesta > campo.max) propuesta = campo.max;
+    campo.value = propuesta;
+    $('cch-pago-msg').hidden = true;
+    $('cch-pago-modal').classList.add('open');
+  }
+  async function marcarPago(ev) {
+    ev.preventDefault();
+    const id = Number($('cch-pago-id').value);
+    const hasta = $('cch-pago-hasta').value;
+    const msg = $('cch-pago-msg');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) { msg.textContent = 'Choose a date.'; msg.hidden = false; return; }
+    const btn = $('cch-pago-btn'); btn.disabled = true;
+    try {
+      const r = await rpc('admin_coach_pago_manual', { p_coach_id: id, p_until: hasta });
+      if (!r || !r.ok) {
+        msg.textContent = ({ invalid_date: 'Choose a date from today up to 400 days ahead.',
+                             not_manual: 'This coach is not on Manual billing.',
+                             coach_not_found: 'Coach not found.' })[r && r.error] || 'Could not save. Please try again.';
+        msg.hidden = false; return;
+      }
+      $('cch-pago-modal').classList.remove('open');
+      toast(`Payment recorded: active through ${fechaDia(hasta)}`);
+      cargar();
+    } catch (e) {
+      msg.textContent = 'Could not save. Please try again.'; msg.hidden = false;
+    } finally { btn.disabled = false; }
   }
 
   /* 168: el precio según Billing.
@@ -223,6 +291,9 @@
     $('cch-tel').value = c ? (c.phone || '') : '';
     $('cch-sede').value = c ? (c.default_location || '') : '';
     $('cch-estado').value = c ? (c.status || 'active') : 'active';
+    // 169: el Status sólo se elige al editar; uno nuevo nace Active y su
+    // Billing decide (Stripe/Manual → Pending payment hasta que pague).
+    $('cch-estado-grupo').hidden = !c;
     $('cch-precio').value = c && c.monthly_price != null ? String(c.monthly_price) : '';
     $('cch-notas').value = c ? (c.notes || '') : '';
     $('cch-error').hidden = true;
@@ -240,7 +311,7 @@
       email: $('cch-email').value.trim(),
       phone: $('cch-tel').value.trim(),
       default_location: $('cch-sede').value.trim(),
-      status: $('cch-estado').value,
+      status: $('cch-estado-grupo').hidden ? 'active' : $('cch-estado').value,
       // 168: el precio a mano sólo se guarda si se ve el campo (Manual, o
       // sin el cobro de Stripe). Si no, se deja el que hubiera.
       ...($('cch-precio').hidden || $('cch-precio-grupo').hidden ? {} : { monthly_price: $('cch-precio').value.trim() }),
@@ -424,6 +495,8 @@
     cchAsignar: asignar,
     cchReset2fa: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) reset2fa(c); },
     cchCobroRevisar: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) return revisarCobro(c); },
+    cchPagoManual: (b) => { const c = coaches.find((x) => x.id === Number(b.dataset.id)); if (c) abrirPago(c); },   // 169
+    cchCerrarPago: () => $('cch-pago-modal').classList.remove('open'),
   });
 
   window.AdminPageLoaders.coaches = cargar;
@@ -431,6 +504,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     $('cch-form') && $('cch-form').addEventListener('submit', guardar);
     $('cch-cobro') && $('cch-cobro').addEventListener('change', pintarPrecio);   // 168
+    $('cch-pago-form') && $('cch-pago-form').addEventListener('submit', marcarPago);   // 169
     $('cch-inv-form') && $('cch-inv-form').addEventListener('submit', invitar);
     $('cch-as-tipo') && $('cch-as-tipo').addEventListener('change', cargarAsignar);
   });
