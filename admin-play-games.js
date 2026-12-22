@@ -45,9 +45,9 @@
   const ESTADO = {
     pending: ['Waiting for players', 'pc-pill-warn'], declined: ['Declined — host can correct', 'pc-pill-warn'],
     disputed: ['In review', 'pc-pill-red'], verified: ['Verified', 'pc-pill-green'], discarded: ['Discarded', 'pc-pill-gray'],
-    self: ['Self-reported', 'pc-pill-gray'],   // M-3b: sólo con invitados
+    self: ['Self-reported · not counted', 'pc-pill-gray'],   // M-3b; SQL 170: ya no cuenta
   };
-  const COMO = { accepted: 'accepted by a player', auto: 'automatically after 48 h', team: 'by the team', self: 'guests only' };
+  const COMO = { accepted: 'accepted by a player', auto: 'automatically after 48 h', team: 'by the team', self: 'no other FEROCIA player confirmed' };
   const VINCULO = { pending: 'waiting for them to confirm', accepted: 'confirmed', declined: 'said it wasn\'t them', expired: 'could not be linked' };
   /* M-3b: un juego registrado ("Log a game") lleva su etiqueta; el lugar es opcional. */
   const etiquetaLogged = (g) => (g.logged ? ' <span class="pc-pill pc-pill-gray">Logged</span>' : '');
@@ -204,7 +204,7 @@
         <button type="button" class="av-btn av-btn-sec" data-action="showPage" data-page="player-profile" data-pid="${esc(r.game.host.player_id)}">View host profile</button>
       </div>
       <p class="pc-pie">${r.status === 'self'
-        ? 'Self-reported: logged with guests only, so nobody else from FEROCIA can confirm it. It counts only in this player\'s Play games (not reliability or recognitions). Discard it if it isn\'t real; it\'s saved in the player\'s history.'
+        ? 'Self-reported: nobody else from FEROCIA confirmed it, so it doesn\'t count anywhere. Guests can no longer be added. It stays in the player\'s history. You can still discard it.'
         : '"Correct and verify" saves the scores and attendance you change above (the teams stay as reported). Verified results count in the players\' Play games and reliability; ladder standings never change. Everything is saved in the host\'s history.'}</p>`;
   }
 
