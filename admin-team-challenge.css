@@ -84,13 +84,15 @@
 .tc-st th { font-size:10px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:#6b7a99; background:#F8FAFF; }
 .tc-st td:first-child { font-weight:900; width:36px; }
 .tc-aviso { margin:12px 20px 0; background:#FFF1EC; border:1px solid #F7C9B5; color:#8A2D06; border-radius:10px; padding:10px 14px; font-size:12.5px; font-weight:600; line-height:1.45; }
-.tc-podio { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; padding:12px 20px 0; }
-.tc-podio > div { border-radius:10px; padding:10px 12px; color:#fff; }
-.tc-podio small { display:block; font-size:10px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; opacity:.9; }
-.tc-podio b { font-size:15px; }
-.tc-p1 { background:linear-gradient(135deg,#C99200,#F5B301); }
-.tc-p2 { background:linear-gradient(135deg,#7D8799,#AEB7C6); }
-.tc-p3 { background:linear-gradient(135deg,#9A5A2A,#C9824A); }
+.tc-podio { padding:24px 20px 0; margin-bottom:24px; }   /* 171: el podio de tournament.css */
+.tc-podio .t-podium-slot { max-width:220px; }
+.tc-podio .tc-podio-jug { max-width:210px; }
+.tc-podio .t-podium-team { overflow-wrap:anywhere; max-width:100%; }   /* un nombre largo sin espacios no rompe el podio */
+.tc-podio .t-podium-slot { min-width:0; }
+.tc-podio-pts { font-size:11px; font-weight:800; color:#0d1f4a; }
+.tc-st-eq { font-weight:800; }
+.tc-nw { white-space:nowrap; }
+.tc-st-jug { display:block; margin-top:2px; font-size:11.5px; font-weight:600; color:#6b7a99; }
 
 /* Modal: agregar / editar equipo y forfeit */
 .tc-form { display:flex; flex-direction:column; gap:6px; }
@@ -107,7 +109,7 @@
 .tc-ff-q { font-weight:800 !important; }
 
 @media (max-width: 760px) {
-  .tc-reglas, .tc-podio { grid-template-columns:1fr 1fr; }
+  .tc-reglas { grid-template-columns:1fr 1fr; }
   .tc-eq { flex-wrap:wrap; }
   .tc-eq-a { flex-direction:row; width:100%; }
   .tc-est { white-space:normal; }
@@ -121,5 +123,7 @@
   .tc-cruce .tc-t td.tc-est:empty { display:none; }
 }
 @media (max-width: 480px) {
-  .tc-reglas, .tc-podio, .tc-4 { grid-template-columns:1fr; }
+  .tc-reglas, .tc-4 { grid-template-columns:1fr; }
+  .tc-podio { gap:8px; padding:20px 8px 0; }
+  .tc-podio .t-podium-medal { font-size:26px; }
 }

@@ -12,7 +12,9 @@
         Las canchas automáticas, como en cualquier round robin.
      3. Team standings: la tabla de la base (tc_tabla), el aviso del
         primer forfeit de una línea, las líneas fuera (2 forfeits seguidos:
-        sale sólo esa línea, 29 nov) y el podio.
+        sale sólo esa línea, 29 nov) y el podio (171: como el de los otros
+        torneos, con los 4 jugadores y los puntos; la tabla también los
+        enseña debajo del nombre del equipo).
    Una división sin equipos ni partidos enseña arriba el selector de
    formato (Standard / Team Challenge).
    Todo lo que cambia datos pasa por funciones de la base (admin_tc_*).
@@ -272,23 +274,51 @@
     return c.lineas.find((l) => Number(l.tc_team_id) === Number(tcTeamId) && l.tc_line === linea && l.tc_out_at) || null;
   }
 
+  /* 171: los 4 jugadores del equipo, cortos ("Adam Z. · Alexander F. · …"),
+     ya escapados; cada nombre en un renglón (no se parte "Ana / K."). */
+  function jugadoresEq(c, tcTeamId) {
+    const e = c.equipos.find((x) => Number(x.id) === Number(tcTeamId));
+    if (!e) return '';
+    const lista = [e.m1_id, e.m2_id, e.w1_id, e.w2_id].filter(Boolean).map(corto).filter((n) => n !== '?');
+    /* El "·" va pegado al nombre de antes: ningún renglón empieza con "·". */
+    return lista.map((n, i) => `<span class="tc-nw">${esc(n)}${i < lista.length - 1 ? '&nbsp;·' : ''}</span>`).join(' ');
+  }
+
+  /* 171: el podio como en los otros torneos (plata · oro · bronce), con
+     los jugadores y los puntos de cada equipo. */
+  function podio(c) {
+    const [p1, p2, p3] = c.tabla;
+    const puesto = (t, clase, medalla, etiqueta, campeon) => {
+      const jug = jugadoresEq(c, t.tc_team_id);
+      return `<div class="t-podium-slot t-podium-${clase}">
+          ${campeon ? '<div class="t-podium-crown">👑</div>' : ''}
+          <div class="t-podium-medal">${medalla}</div>
+          <div class="t-podium-team${campeon ? ' t-champion' : ''}">${esc(t.name)}</div>
+          ${jug ? `<div class="t-podium-players tc-podio-jug">${jug}</div>` : ''}
+          <div class="tc-podio-pts">${Number(t.pts) || 0} pts</div>
+          <div class="t-podium-label">${etiqueta}</div>
+          <div class="t-podium-bar t-bar-${clase}"></div>
+        </div>`;
+    };
+    return `<div class="t-podium tc-podio">${puesto(p2, 'silver', '🥈', '2nd Place', false)}${puesto(p1, 'gold', '🥇', 'Champion', true)}${puesto(p3, 'bronze', '🥉', '3rd Place', false)}</div>`;
+  }
+
   function seccionTabla(c) {
     const { tournament, tabla, avisos } = c;
     if (!tabla.length) return '';
     const todo = c.partidos.length > 0 && c.partidos.every((m) => m.status === 'completed');
-    const podio = (tournament.status === 'completed' || todo) && tabla.length >= 3
-      ? `<div class="tc-podio">${tabla.slice(0, 3).map((t, i) => `<div class="tc-p${i + 1}"><small>${['Champion', '2nd Place', '3rd Place'][i]}</small><b>${esc(t.name)}</b></div>`).join('')}</div>` : '';
+    const podioHtml = (tournament.status === 'completed' || todo) && tabla.length >= 3 ? podio(c) : '';
     const abiertos = tournament.status !== 'completed';
     return `<section class="tc-sec">${cabecera(3, 'Team standings', '', '')}
       ${avisos.map((a) => `<div class="tc-aviso" role="status">⚠ <b>${esc(a.team)}</b> forfeited ${esc(LARGO[a.line] || a.line)} in round ${Number(a.round)}. If ${esc(LARGO[a.line] || a.line)} forfeits again in its next match, that line is out for the rest of the event.</div>`).join('')}
-      ${podio}
+      ${podioHtml}
       <div class="tc-tabla-w"><table class="tc-t tc-st">
         <thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th title="Matches won / lost">W/L</th></tr></thead>
         <tbody>${tabla.map((t) => `<tr><td>${Number(t.rank)}</td>
-          <td>${esc(t.name)}${(t.lines_out || []).map((l) => {
+          <td><b class="tc-st-eq">${esc(t.name)}</b>${(t.lines_out || []).map((l) => {
             const linea = lineaFuera(c, t.tc_team_id, l);
             return ` <span class="tc-chip tc-ff">${esc(LARGO[l] || l)} out</span>${abiertos && linea ? ` <button type="button" class="tc-btn tc-btn-s" data-action="tcLineaVolver" data-pair="${Number(linea.id)}" data-nombre="${esc(`${t.name} · ${LARGO[l] || l}`)}">Undo</button>` : ''}`;
-          }).join('')}</td>
+          }).join('')}${(() => { const j = jugadoresEq(c, t.tc_team_id); return j ? `<span class="tc-st-jug">${j}</span>` : ''; })()}</td>
           <td>${Number(t.pts)}</td><td>${t.diff > 0 ? '+' : t.diff < 0 ? '−' : ''}${Math.abs(Number(t.diff))}</td>
           <td>${Number(t.won)}–${Number(t.lost)}</td></tr>`).join('')}</tbody>
       </table></div>

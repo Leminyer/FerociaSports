@@ -6,7 +6,8 @@
    equipos (2 hombres + 2 mujeres, 4 líneas). Aquí se pinta:
      · la tabla de equipos (tc_tabla: Pts, Diff, W, L y las líneas fuera:
        2 forfeits seguidos de una línea la sacan a ella sola);
-     · el podio cuando ya se jugó todo;
+     · el podio cuando ya se jugó todo (171: como el de los otros torneos,
+       con los 4 jugadores y los puntos; la tabla también los enseña);
      · los cruces de cada ronda con sus 4 partidos.
    Sólo lo público: tournament_tc_teams (lectura), tc_tabla y lo que la
    página ya carga. Todo el texto de los datos pasa por esc().
@@ -44,6 +45,14 @@
     const { esc, nombres, estado } = ayudas;
     const equipos = datos.equipos[cat.id] || [];
     const tabla = datos.tablas[cat.id] || [];
+    /* 171: los 4 jugadores del equipo, cortos ("Adam Z. · Alexander F. · …"),
+       ya escapados; cada nombre en un renglón y el "·" pegado al de antes. */
+    const jugEq = (tcTeamId) => {
+      const e = equipos.find((x) => Number(x.id) === Number(tcTeamId));
+      if (!e || typeof ayudas.corto !== 'function') return '';
+      const lista = [e.m1_id, e.m2_id, e.w1_id, e.w2_id].filter(Boolean).map(ayudas.corto).filter(Boolean);
+      return lista.map((n, i) => `<span class="tc-pub-nw">${esc(n)}${i < lista.length - 1 ? '&nbsp;·' : ''}</span>`).join(' ');
+    };
     const eqDe = new Map(lineas.map((l) => [l.id, l]));
     const nomEq = (id) => (equipos.find((e) => e.id === id) || {}).name || 'Team';
     const reales = partidos.filter((m) => m.status !== 'bye');
@@ -60,19 +69,34 @@
 
     html += '<div class="tc-pub-reglas">🏆 <b>Team Challenge</b> · Each team: 2 men + 2 women, 4 lines (Men\'s doubles, Women\'s doubles, Mixed line 1, Mixed line 2). Every match point counts for the team.</div>';
 
+    /* 171: el podio como el de los otros torneos (plata · oro · bronce). En
+       el círculo va el nombre del equipo si es corto (B6); si no, el puesto,
+       y el nombre debajo. */
     if (todo && tabla.length >= 3) {
-      const top = tabla.slice(0, 3);
-      html += '<div class="phase-lbl">🏆 Final Results</div><div class="card"><div class="tc-pub-podio">'
-        + top.map((t, i) => `<div class="tc-pub-p tc-pub-p${i + 1}"><small>${['Champion', '2nd Place', '3rd Place'][i]}</small><b>${esc(t.name)}</b><span>${Number(t.pts)} pts</span></div>`).join('')
+      const [p1, p2, p3] = tabla;
+      const puesto = (t, av, barra, etiqueta, lugar) => {
+        const corto = String(t.name || '').length <= 4;
+        const jug = jugEq(t.tc_team_id);
+        return '<div class="podium-slot">'
+          + `<div class="pod-av ${av}">${lugar === 1 ? '<span class="pod-crown">👑</span>' : ''}${corto ? esc(t.name) : lugar}</div>`
+          + (corto ? '' : `<div class="pod-name tc-pub-pod-nom">${esc(t.name)}</div>`)
+          + (jug ? `<div class="pod-players tc-pub-pod-jug">${jug}</div>` : '')
+          + `<div class="tc-pub-pod-pts">${Number(t.pts) || 0} pts</div>`
+          + `<div class="tc-pub-pod-lbl tc-pub-pod-${av}">${etiqueta}</div>`
+          + `<div class="pod-bar ${barra}"></div></div>`;
+      };
+      html += '<div class="phase-lbl">🏆 Final Results</div><div class="card"><div class="podium tc-pub-podium">'
+        + puesto(p2, 'silver', 'bar-sil', '2nd Place', 2) + puesto(p1, 'gold', 'bar-gold', 'Champion', 1) + puesto(p3, 'bronze', 'bar-bro', '3rd Place', 3)
         + '</div></div>';
     }
 
     if (tabla.length) {
       html += '<div class="phase-lbl">Team Standings</div><div class="card"><div class="tc-pub-scroll"><table><thead><tr><th>#</th><th>Team</th><th>Pts</th><th>Diff</th><th>W/L</th></tr></thead><tbody>'
         + tabla.map((t, i) => {
+          const jug = jugEq(t.tc_team_id);
           const rc = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
           return `<tr><td><span class="rank-badge ${rc}">${Number(t.rank)}</span></td>`
-            + `<td class="tc-pub-nom">${esc(t.name)}${(t.lines_out || []).map((l) => ` <span class="tc-pub-ff">${esc(LARGO[l] || l)} out</span>`).join('')}</td>`
+            + `<td class="tc-pub-nom">${esc(t.name)}${(t.lines_out || []).map((l) => ` <span class="tc-pub-ff">${esc(LARGO[l] || l)} out</span>`).join('')}${jug ? `<span class="tc-pub-jug">${jug}</span>` : ''}</td>`
             + `<td class="tc-pub-pts">${Number(t.pts)}</td><td class="${t.diff >= 0 ? 'tc-c-verde' : 'tc-c-nar'}">${t.diff > 0 ? '+' : ''}${Number(t.diff)}</td>`
             + `<td>${Number(t.won)}–${Number(t.lost)}</td></tr>`;
         }).join('')
@@ -130,5 +154,9 @@
     return html;
   }
 
-  window.ResultadosTC = { esTC, cargar, cuantos, pintar };
+  /* 171: los jugadores de los equipos (la página los busca si aún no los tiene). */
+  const jugadoresIds = () => Object.values(datos.equipos).flat()
+    .flatMap((e) => [e.m1_id, e.m2_id, e.w1_id, e.w2_id]).filter(Boolean).map(Number);
+
+  window.ResultadosTC = { esTC, cargar, cuantos, pintar, jugadoresIds };
 })();

@@ -12,14 +12,17 @@
 .tc-pub-reglas { background:#080f2e; color:#dfe6f7; border-bottom:3px solid var(--lime); border-radius:10px; padding:12px 16px; font-size:12.5px; font-weight:600; line-height:1.5; margin:16px 0 4px; }
 .tc-pub-reglas b { color:var(--lime); }
 
-.tc-pub-podio { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
-.tc-pub-p { border-radius:12px; padding:14px; color:#fff; text-align:center; }
-.tc-pub-p small { display:block; font-size:10px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; opacity:.9; }
-.tc-pub-p b { display:block; font-size:18px; margin:4px 0 2px; }
-.tc-pub-p span { font-size:12px; font-weight:700; opacity:.9; }
-.tc-pub-p1 { background:linear-gradient(135deg,#C99200,#F5B301); }
-.tc-pub-p2 { background:linear-gradient(135deg,#7D8799,#AEB7C6); }
-.tc-pub-p3 { background:linear-gradient(135deg,#9A5A2A,#C9824A); }
+/* 171: el podio usa .podium de la página; esto es lo que añade el Team Challenge. */
+.tc-pub-pod-jug { max-width:170px; }
+.tc-pub-pod-nom { overflow-wrap:anywhere; max-width:100%; }   /* un nombre largo sin espacios no rompe el podio */
+.tc-pub-podium .podium-slot { min-width:0; }
+.tc-pub-pod-pts { font-size:11px; font-weight:800; color:var(--text); }
+.tc-pub-pod-lbl { font-size:11px; font-weight:700; margin-bottom:4px; }
+.tc-pub-pod-gold { color:#9a6e00; }
+.tc-pub-pod-silver { color:var(--muted); }
+.tc-pub-pod-bronze { color:#9e6229; }
+.tc-pub-nw { white-space:nowrap; }
+.tc-pub-jug { display:block; margin-top:2px; font-size:11px; font-weight:600; color:var(--muted); }
 
 .tc-pub-scroll { overflow-x:auto; }
 .tc-pub-nom { font-weight:700; }
@@ -42,5 +45,4 @@
 
 @media (max-width:600px) {
   .tc-pub-stats { grid-template-columns:1fr 1fr; }
-  .tc-pub-podio { grid-template-columns:1fr; }
 }

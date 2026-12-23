@@ -30,8 +30,8 @@
 <link rel="stylesheet" href="tournament-live.css?v=20261124a">
 <script src="tournament-live.js?v=20261127c" defer></script>
 <!-- §132 Team Challenge (SQL 150): la vista de esas divisiones. -->
-<link rel="stylesheet" href="tournament-results-tc.css?v=20261129a">
-<script src="tournament-results-tc.js?v=20261130a"></script>
+<link rel="stylesheet" href="tournament-results-tc.css?v=20261222a">
+<script src="tournament-results-tc.js?v=20261222a"></script>
 <style>
   /* Color/typography/radius tokens now come from design-tokens.css. */
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -276,6 +276,16 @@
   }
   // §132 Team Challenge: sus equipos y su tabla (si no hay, la página sigue igual).
   if (window.ResultadosTC) await window.ResultadosTC.cargar(categories);
+  // 171: los jugadores de los equipos del Team Challenge que todavía no están (para sus nombres).
+  if (window.ResultadosTC && window.ResultadosTC.jugadoresIds) {
+    const faltan = [...new Set(window.ResultadosTC.jugadoresIds())].filter(id => !playerMap[id]);
+    if (faltan.length) {
+      try {
+        const mas = await api(`public_players?id=in.(${faltan.join(',')})&select=id,first_name,last_name`);
+        mas.forEach(p => { playerMap[p.id] = p; });
+      } catch (_) {}
+    }
+  }
 
   function getPlayerNames(team) {
     const ids = [team.player1_id,team.player2_id,team.player3_id,team.player4_id].filter(Boolean);
@@ -534,7 +544,8 @@
         +window.ResultadosTC.pintar(activeCat,teams,rrMatches,{
           esc,estado:statusHtml,
           nombres:(t)=>getPlayerNames(t)||t.name||'',
-          jugadores:(ids)=>ids.map(id=>playerMap[id]?playerMap[id].first_name+' '+playerMap[id].last_name:'').filter(Boolean).join(' · ')
+          jugadores:(ids)=>ids.map(id=>playerMap[id]?playerMap[id].first_name+' '+playerMap[id].last_name:'').filter(Boolean).join(' · '),
+          corto:(id)=>{ const p=playerMap[id]; if(!p) return ''; const i=String(p.last_name||'').trim().charAt(0); return (String(p.first_name||'').trim()+(i?' '+i+'.':'')).trim(); }
         });
       return;
     }
